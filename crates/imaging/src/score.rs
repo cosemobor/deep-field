@@ -59,6 +59,8 @@ pub enum FitMode {
     #[default]
     Auto,
     Fill,
+    /// Show the whole image (bars where it doesn't reach).
+    #[serde(rename = "fit", alias = "fit_blur")]
     FitBlur,
     Center,
 }

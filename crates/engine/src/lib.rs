@@ -1,0 +1,751 @@
+//! The wallpaper engine: decides what to show on which screen and when, then
+//! sets it. Shared by the CLI and (later) the menu-bar app.
+//!
+//! * **Same for everyone.** Picks are a pure function of the time slot,
+//!   categories and catalogue version; screens only decide *skips* (an image
+//!   that would look soft on one of your screens moves on to the next one in
+//!   the shared order).
+//! * **Idempotent.** [`Engine::run`] with [`Request::Scheduled`] does nothing
+//!   if the slot, settings and monitor layout are unchanged since the last
+//!   apply, so it can be called every minute.
+//! * **Never blank.** Any failure leaves the current wallpaper alone and
+//!   retries with backoff.
+
+pub mod fetch;
+pub mod state;
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use anyhow::{Context, Result, anyhow, bail};
+use chrono::{DateTime, Utc};
+use display::{Layout, Monitor, MonitorId};
+use imaging::{Fit, FitMode};
+use scheduler::{Frequency, Slot};
+use sha2::{Digest, Sha256};
+use sources::catalogue::{Catalogue, Item};
+use sources::{Credit, Http, SourceError, SourceKind};
+use store::{AppliedRender, DailySource, HistoryEntry, MonitorMode, Settings, Store};
+use wallpaper::{Scaling, WallpaperSetter};
+
+pub use fetch::Ready;
+pub use state::{Manual, State};
+
+/// Why `run` was called.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    /// A heartbeat: apply only if something changed.
+    Scheduled,
+    /// Re-apply the current slot now, clearing any manual choice.
+    Now,
+    /// A manual choice that holds until the next slot.
+    Manual(Manual),
+}
+
+/// Per-call overrides (CLI flags).
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    pub dry_run: bool,
+    pub fit: Option<FitMode>,
+    pub source: Option<DailySource>,
+}
+
+/// One image and where it went.
+#[derive(Debug, Clone)]
+pub struct Shown {
+    pub id: String,
+    pub credit: Credit,
+    /// (monitor, pixel size, how it was fitted)
+    pub screens: Vec<(MonitorId, (u32, u32), String)>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug)]
+pub enum Outcome {
+    Applied(Vec<Shown>),
+    /// Nothing to do, with the reason.
+    Skipped(String),
+    /// Failed or waiting to retry; the wallpaper is unchanged.
+    Deferred(String),
+}
+
+/// A group of monitors that gets one image.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Job {
+    /// Position rank of this group (0 for Same and Span).
+    pub rank: usize,
+    /// Number of groups (1 for Same and Span).
+    pub count: usize,
+    pub monitors: Vec<Monitor>,
+    pub span: bool,
+}
+
+/// Split the layout into jobs for a monitor mode.
+pub fn jobs(layout: &Layout, mode: MonitorMode) -> Vec<Job> {
+    let ranked: Vec<Monitor> = layout.ranked().into_iter().cloned().collect();
+    match mode {
+        MonitorMode::Same => vec![Job {
+            rank: 0,
+            count: 1,
+            monitors: ranked,
+            span: false,
+        }],
+        MonitorMode::Span => vec![Job {
+            rank: 0,
+            count: 1,
+            span: ranked.len() > 1,
+            monitors: ranked,
+        }],
+        MonitorMode::PerMonitor => {
+            let n = ranked.len();
+            ranked
+                .into_iter()
+                .enumerate()
+                .map(|(rank, m)| Job {
+                    rank,
+                    count: n,
+                    monitors: vec![m],
+                    span: false,
+                })
+                .collect()
+        }
+    }
+}
+
+/// The pixel sizes an image must suit for a job (the whole canvas for span).
+pub fn targets(job: &Job, layout: &Layout) -> Vec<(u32, u32)> {
+    if job.span {
+        let canvas = layout.canvas();
+        let scale = job.monitors.iter().map(|m| m.scale).fold(1.0_f64, f64::max);
+        vec![(
+            (canvas.w * scale).round() as u32,
+            (canvas.h * scale).round() as u32,
+        )]
+    } else {
+        job.monitors.iter().map(|m| m.px_size).collect()
+    }
+}
+
+/// Whether an image looks sharp enough on every target.
+pub fn suits(dims: (u32, u32), targets: &[(u32, u32)]) -> bool {
+    targets
+        .iter()
+        .all(|&t| imaging::acceptable_for_auto(dims, t))
+}
+
+/// Fingerprint of the settings that change what is shown.
+pub fn settings_fingerprint(s: &Settings) -> String {
+    let key = serde_json::json!({
+        "frequency": s.frequency,
+        "mode": s.monitor_mode,
+        "source": s.daily_source,
+        "categories": s.categories,
+        "fit": s.fit,
+        "crop": s.crop_position,
+    });
+    let h = Sha256::digest(key.to_string());
+    h[..8].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// How many catalogue steps to try before giving up on a job.
+const MAX_TRIES: usize = 8;
+/// Originals kept from recent changes (other desktops may still show them).
+const KEEP_RECENT_ROUNDS: usize = 3;
+
+pub struct Engine {
+    store: Store,
+    http: Http,
+    rt: tokio::runtime::Runtime,
+}
+
+impl Engine {
+    pub fn new(store: Store) -> Result<Self> {
+        Ok(Self {
+            store,
+            http: Http::new()?,
+            rt: tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?,
+        })
+    }
+
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// The catalogue (fetching a fresh copy when online).
+    pub fn catalogue(&self) -> Catalogue {
+        self.rt
+            .block_on(fetch::load_catalogue(&self.http, &self.store))
+    }
+
+    /// Decide and apply. Must be called on the thread that owns `setter`.
+    pub fn run(
+        &self,
+        setter: &dyn WallpaperSetter,
+        req: Request,
+        opts: &Options,
+    ) -> Result<Outcome> {
+        let Some(_lock) = state::try_lock(&self.store)? else {
+            return Ok(Outcome::Skipped(
+                "another NASA Wallpapers process is busy".into(),
+            ));
+        };
+        let now = Utc::now();
+        let mut settings = self.store.settings()?;
+        if let Some(f) = opts.fit {
+            settings.fit = f;
+        }
+        if let Some(s) = opts.source {
+            settings.daily_source = s;
+        }
+        let layout = setter.layout()?;
+        if layout.monitors.is_empty() {
+            return Ok(Outcome::Skipped("no screens connected".into()));
+        }
+        let slot = Slot::now(settings.frequency);
+        let slot_id = slot.map(|s| s.id());
+        // `today`, Next and friends still work with updates off: use today's date.
+        let ordinal = slot
+            .or_else(|| Slot::now(Frequency::Daily))
+            .map_or(0, |s| s.ordinal);
+        let daily_like = matches!(settings.frequency, Frequency::Daily | Frequency::Off);
+
+        let mut st = State::load(&self.store);
+        if st.manual.as_ref().is_some_and(|m| m.slot != slot_id) {
+            st.manual = None;
+        }
+        let sfp = settings_fingerprint(&settings);
+        let lfp = layout.fingerprint();
+        match &req {
+            Request::Scheduled => {
+                if slot.is_none() {
+                    return Ok(Outcome::Skipped("automatic changes are off".into()));
+                }
+                if let Some(f) = &st.failure
+                    && f.next_at > now
+                {
+                    return Ok(Outcome::Deferred(format!(
+                        "{} (retrying at {})",
+                        f.reason,
+                        f.next_at.with_timezone(&chrono::Local).format("%H:%M")
+                    )));
+                }
+                if st.applied.as_ref().is_some_and(|a| {
+                    a.slot == slot_id && a.settings_fp == sfp && a.layout_fp == lfp
+                }) {
+                    return Ok(Outcome::Skipped("already up to date".into()));
+                }
+            }
+            Request::Now => st.manual = None,
+            Request::Manual(m) => {
+                st.manual = Some(state::ManualFor {
+                    slot: slot_id.clone(),
+                    manual: m.clone(),
+                });
+            }
+        }
+
+        let jobs = jobs(&layout, settings.monitor_mode);
+        let ctx = PickCtx {
+            settings: &settings,
+            ordinal,
+            daily_like,
+            manual: st.manual.as_ref().map(|m| &m.manual),
+        };
+        let chosen = match self.choose_all(&jobs, &layout, &ctx, &st) {
+            Ok(c) => c,
+            Err(e) => {
+                let reason = format!("{e:#}");
+                if !opts.dry_run && req == Request::Scheduled {
+                    let attempts = st.failure.as_ref().map_or(0, |f| f.attempts) + 1;
+                    let mut wait = state::backoff(attempts);
+                    if let Some(SourceError::RateLimited { retry_after_secs }) =
+                        e.downcast_ref::<SourceError>()
+                    {
+                        wait = wait.max(chrono::Duration::seconds(*retry_after_secs as i64));
+                    }
+                    st.failure = Some(state::Failure {
+                        attempts,
+                        next_at: now + wait,
+                        reason: reason.clone(),
+                    });
+                    st.save(&self.store)?;
+                }
+                return Ok(Outcome::Deferred(format!(
+                    "{reason}; the current wallpaper is unchanged"
+                )));
+            }
+        };
+
+        let shown = self.apply(
+            setter,
+            &layout,
+            &settings,
+            &chosen,
+            opts.dry_run,
+            slot_id.clone(),
+        )?;
+        if opts.dry_run {
+            return Ok(Outcome::Applied(shown));
+        }
+        st.applied = Some(state::Applied {
+            slot: slot_id,
+            settings_fp: sfp,
+            layout_fp: lfp,
+            at: now,
+        });
+        st.failure = None;
+        st.queue
+            .retain(|q| q.frequency == settings.frequency && q.slot > ordinal && q.path.exists());
+        st.save(&self.store)?;
+        self.cleanup(&st, &chosen)?;
+
+        // Download upcoming images while online, so later slots work offline.
+        if let Some(slot) = slot {
+            self.prefetch(&jobs, &layout, &settings, slot, &mut st);
+            st.save(&self.store)?;
+        }
+        Ok(Outcome::Applied(shown))
+    }
+
+    fn choose_all(
+        &self,
+        jobs: &[Job],
+        layout: &Layout,
+        ctx: &PickCtx<'_>,
+        st: &State,
+    ) -> Result<Vec<(Job, Ready)>> {
+        let catalogue = self.catalogue();
+        let mut used: Vec<String> = Vec::new();
+        let mut out = Vec::new();
+        for job in jobs {
+            let ready = self
+                .choose(job, layout, ctx, st, &catalogue, &used)
+                .with_context(|| format!("no usable image for screen group {}", job.rank + 1))?;
+            used.push(ready.id.clone());
+            out.push((job.clone(), ready));
+        }
+        Ok(out)
+    }
+
+    /// The first usable image for a job, in the shared order.
+    fn choose(
+        &self,
+        job: &Job,
+        layout: &Layout,
+        ctx: &PickCtx<'_>,
+        st: &State,
+        catalogue: &Catalogue,
+        used: &[String],
+    ) -> Result<Ready> {
+        let targets = targets(job, layout);
+        let mut last_err: Option<anyhow::Error> = None;
+        let mut try_ready = |r: Result<Ready>, check: bool| -> Option<Ready> {
+            match r {
+                Ok(r) if used.contains(&r.id) => None,
+                Ok(r) if check && !suits(r.dims, &targets) => {
+                    tracing::info!(
+                        "skipping {} ({}×{}): would look soft on this screen",
+                        r.id,
+                        r.dims.0,
+                        r.dims.1
+                    );
+                    None
+                }
+                Ok(r) => Some(r),
+                Err(e) => {
+                    tracing::info!("skipping: {e:#}");
+                    last_err = Some(e);
+                    None
+                }
+            }
+        };
+
+        // Catalogue steps for this job: (slot, rank, count, step).
+        let (base_step, random) = match ctx.manual {
+            Some(Manual::Image { id }) => {
+                let r = self.rt.block_on(async {
+                    let c = fetch::library_candidate(
+                        &self.http,
+                        id,
+                        None,
+                        None,
+                        SourceKind::ImageLibrary,
+                    )
+                    .await?;
+                    fetch::download(&self.http, &self.store, &c).await
+                });
+                return r; // an explicit choice is shown even if soft
+            }
+            Some(Manual::Next { step }) => (*step, None),
+            Some(Manual::Random { seed }) => (0, Some(*seed)),
+            None => (0, None),
+        };
+
+        // The daily source (Image of the Day) leads for the first group.
+        if ctx.manual.is_none()
+            && ctx.daily_like
+            && job.rank == 0
+            && ctx.settings.daily_source != DailySource::Catalogue
+        {
+            for c in self.daily_candidates(ctx.settings) {
+                let r = self
+                    .rt
+                    .block_on(fetch::download(&self.http, &self.store, &c));
+                if let Some(r) = try_ready(r, true) {
+                    return Ok(r);
+                }
+            }
+        }
+
+        let order = catalogue.order(&ctx.settings.categories);
+        if order.is_empty() {
+            bail!("no images in the selected categories");
+        }
+        for k in 0..MAX_TRIES * job.count.max(1) {
+            let item: &Item = match random {
+                Some(seed) => {
+                    let i = (seed as usize)
+                        .wrapping_add(job.rank * 7919)
+                        .wrapping_add(k)
+                        % order.len();
+                    order[i]
+                }
+                None => {
+                    match catalogue.pick(
+                        &ctx.settings.categories,
+                        ctx.ordinal,
+                        job.rank,
+                        job.count,
+                        base_step * job.count + k,
+                    ) {
+                        Some(i) => i,
+                        None => break,
+                    }
+                }
+            };
+            if used.contains(&item.nasa_id) || !suits((item.width, item.height), &targets) {
+                continue;
+            }
+            let r = self.resolve_item(item, st);
+            if let Some(r) = try_ready(r, true) {
+                return Ok(r);
+            }
+        }
+        Err(last_err.unwrap_or_else(|| anyhow!("nothing in the catalogue suits these screens")))
+    }
+
+    /// Image of the Day (and APOD when chosen): newest first, with fallbacks.
+    fn daily_candidates(&self, settings: &Settings) -> Vec<sources::Candidate> {
+        self.rt.block_on(async {
+            let mut out = Vec::new();
+            if settings.daily_source == DailySource::Apod {
+                match fetch::apod_candidate(&self.http, settings.apod_api_key.as_deref()).await {
+                    Ok(c) => out.push(c),
+                    Err(e) => tracing::warn!("APOD unavailable ({e})"),
+                }
+            }
+            match fetch::iotd_candidates(&self.http).await {
+                Ok(mut c) => {
+                    c.truncate(3);
+                    out.extend(c);
+                }
+                Err(e) => {
+                    tracing::warn!("NASA Image of the Day unavailable ({e}); using the catalogue")
+                }
+            }
+            out
+        })
+    }
+
+    /// A catalogue item: from the prefetch queue if downloaded, else fetched.
+    fn resolve_item(&self, item: &Item, st: &State) -> Result<Ready> {
+        if let Some(q) = st
+            .queue
+            .iter()
+            .find(|q| q.id == item.nasa_id && q.path.exists())
+        {
+            return Ok(Ready {
+                id: q.id.clone(),
+                credit: q.credit.clone(),
+                path: q.path.clone(),
+                dims: q.dims,
+            });
+        }
+        self.rt.block_on(async {
+            let c = fetch::library_candidate(
+                &self.http,
+                &item.nasa_id,
+                Some((&item.title, &item.credit)),
+                Some((item.width, item.height)),
+                SourceKind::Catalogue,
+            )
+            .await?;
+            fetch::download(&self.http, &self.store, &c).await
+        })
+    }
+
+    fn apply(
+        &self,
+        setter: &dyn WallpaperSetter,
+        layout: &Layout,
+        settings: &Settings,
+        chosen: &[(Job, Ready)],
+        dry_run: bool,
+        slot: Option<String>,
+    ) -> Result<Vec<Shown>> {
+        let mut shown = Vec::new();
+        let mut sets: Vec<(AppliedRender, Scaling)> = Vec::new();
+        let mut rounds: Vec<HistoryEntry> = Vec::new();
+        let now = Utc::now();
+        for (job, ready) in chosen {
+            let mut s = Shown {
+                id: ready.id.clone(),
+                credit: ready.credit.clone(),
+                screens: Vec::new(),
+                warnings: Vec::new(),
+            };
+            let mut renders = Vec::new();
+            if job.span {
+                for (m, path) in self.render_span(job, layout, settings, ready, dry_run)? {
+                    s.screens.push((m.id.clone(), m.px_size, "span".into()));
+                    renders.push((
+                        AppliedRender {
+                            monitor: m.id.clone(),
+                            path,
+                        },
+                        Scaling::Fill,
+                    ));
+                }
+            } else {
+                for m in &job.monitors {
+                    let d = imaging::choose_fit(ready.dims, m.px_size, settings.fit);
+                    let scaling = match d.fit {
+                        Fit::Fill => Scaling::Fill,
+                        Fit::FitBlur => Scaling::Fit,
+                        Fit::Center => Scaling::Center,
+                    };
+                    if let Some(w) = d.warning {
+                        s.warnings.push(w);
+                    }
+                    s.screens
+                        .push((m.id.clone(), m.px_size, format!("{scaling:?}")));
+                    renders.push((
+                        AppliedRender {
+                            monitor: m.id.clone(),
+                            path: ready.path.clone(),
+                        },
+                        scaling,
+                    ));
+                }
+            }
+            rounds.push(HistoryEntry {
+                applied_at: now,
+                slot: slot.clone(),
+                image_id: ready.id.clone(),
+                renders: renders.iter().map(|(r, _)| r.clone()).collect(),
+            });
+            sets.extend(renders);
+            shown.push(s);
+        }
+        if dry_run {
+            return Ok(shown);
+        }
+        for (r, scaling) in &sets {
+            setter
+                .set(&r.monitor, &r.path, *scaling)
+                .with_context(|| format!("setting the wallpaper on {}", short(&r.monitor)))?;
+        }
+        confirm(setter, &sets);
+        for ((_, ready), entry) in chosen.iter().zip(&rounds) {
+            self.store.save_credit(&ready.id, &ready.credit)?;
+            self.store.append_history(entry)?;
+        }
+        Ok(shown)
+    }
+
+    /// Slice one image across the job's monitors (Fill over the whole canvas).
+    fn render_span(
+        &self,
+        job: &Job,
+        layout: &Layout,
+        settings: &Settings,
+        ready: &Ready,
+        dry_run: bool,
+    ) -> Result<Vec<(Monitor, PathBuf)>> {
+        let targets = targets(job, layout);
+        let src = imaging::Dimensions {
+            width: ready.dims.0,
+            height: ready.dims.1,
+        };
+        let decoded =
+            imaging::decode_scaled(&ready.path, imaging::decode_long_side_for(src, &targets))?;
+        let sub = Layout {
+            monitors: job.monitors.clone(),
+        };
+        let slices = imaging::geometry::span_fill(
+            (f64::from(decoded.width()), f64::from(decoded.height())),
+            &sub,
+            settings.crop_position.clamp(0.0, 1.0),
+        );
+        let mut out = Vec::new();
+        for slice in slices {
+            let m = job
+                .monitors
+                .iter()
+                .find(|m| m.id == slice.monitor)
+                .expect("slice for a known monitor")
+                .clone();
+            let path = if dry_run {
+                PathBuf::new()
+            } else {
+                let img = imaging::resize_region(&decoded, slice.src, slice.px_size)?;
+                self.store
+                    .save_render(&m.id, slice.px_size, &imaging::encode_png(&img)?)?
+            };
+            out.push((m, path));
+        }
+        Ok(out)
+    }
+
+    /// Delete what is no longer needed: old originals, unused span renders and
+    /// macOS's own old wallpaper copies.
+    fn cleanup(&self, st: &State, chosen: &[(Job, Ready)]) -> Result<()> {
+        let history = self.store.history()?;
+        let mut keep: Vec<PathBuf> = chosen.iter().map(|(_, r)| r.path.clone()).collect();
+        let mut rounds: Vec<DateTime<Utc>> = Vec::new();
+        for e in history.iter().rev() {
+            if !rounds.contains(&e.applied_at) {
+                if rounds.len() == KEEP_RECENT_ROUNDS {
+                    break;
+                }
+                rounds.push(e.applied_at);
+            }
+            keep.extend(e.renders.iter().map(|r| r.path.clone()));
+        }
+        keep.extend(st.queue.iter().map(|q| q.path.clone()));
+        self.store.prune_originals(&keep)?;
+        if chosen.iter().any(|(j, _)| j.span) {
+            let in_use: Vec<PathBuf> = keep.clone();
+            self.store
+                .prune_renders(&in_use, 6, Duration::from_secs(24 * 3600))?;
+        } else {
+            let _ = std::fs::remove_dir_all(self.store.renders_dir());
+        }
+        let pruned = wallpaper::system_cache::prune_default();
+        if pruned.files > 0 {
+            tracing::info!(
+                "cleared {} old macOS wallpaper copies ({} MB)",
+                pruned.files,
+                pruned.bytes / 1_000_000
+            );
+        }
+        Ok(())
+    }
+
+    /// Download the next few catalogue images. Best effort: stops quietly
+    /// when offline.
+    fn prefetch(
+        &self,
+        jobs: &[Job],
+        layout: &Layout,
+        settings: &Settings,
+        slot: Slot,
+        st: &mut State,
+    ) {
+        let depth = match settings.frequency {
+            Frequency::Daily => settings.queue_depth.min(2),
+            _ => settings.queue_depth,
+        };
+        if depth == 0 {
+            return;
+        }
+        let catalogue = fetch::cached_catalogue(&self.store);
+        let daily_like = settings.frequency == Frequency::Daily;
+        for ahead in 1..=depth as i64 {
+            let ordinal = slot.ordinal + ahead;
+            for job in jobs {
+                // Tomorrow's Image of the Day isn't known yet.
+                if daily_like && job.rank == 0 && settings.daily_source != DailySource::Catalogue {
+                    continue;
+                }
+                if st.queue.iter().any(|q| {
+                    q.frequency == settings.frequency && q.slot == ordinal && q.rank == job.rank
+                }) {
+                    continue;
+                }
+                let targets = targets(job, layout);
+                let item = (0..MAX_TRIES).find_map(|k| {
+                    catalogue
+                        .pick(&settings.categories, ordinal, job.rank, job.count, k)
+                        .filter(|i| suits((i.width, i.height), &targets))
+                });
+                let Some(item) = item else { continue };
+                match self.resolve_item(item, st) {
+                    Ok(r) => st.queue.push(state::Queued {
+                        frequency: settings.frequency,
+                        slot: ordinal,
+                        rank: job.rank,
+                        id: r.id,
+                        credit: r.credit,
+                        path: r.path,
+                        dims: r.dims,
+                    }),
+                    Err(e) => {
+                        tracing::info!("prefetch stopped: {e:#}");
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct PickCtx<'a> {
+    settings: &'a Settings,
+    ordinal: i64,
+    daily_like: bool,
+    manual: Option<&'a Manual>,
+}
+
+/// macOS sometimes applies wallpapers late (or not at all on some Tahoe
+/// builds): read back and retry once, warning rather than failing.
+fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
+    for (r, scaling) in sets {
+        let shows = || {
+            setter
+                .current(&r.monitor)
+                .ok()
+                .flatten()
+                .is_some_and(|p| same_file(&p, &r.path))
+        };
+        let ok = (0..4).any(|i| {
+            if i > 0 {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            shows()
+        });
+        if !ok {
+            let _ = setter.set(&r.monitor, &r.path, *scaling);
+            std::thread::sleep(Duration::from_millis(500));
+            if !shows() {
+                tracing::warn!(
+                    "macOS hasn't confirmed the new wallpaper on {} yet; it may appear shortly",
+                    short(&r.monitor)
+                );
+            }
+        }
+    }
+}
+
+pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
+}
+
+pub fn short(id: &str) -> &str {
+    id.get(..8).unwrap_or(id)
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,134 @@
+//! Network side: turning sources into downloaded, validated images.
+
+use std::path::PathBuf;
+
+use anyhow::{Result, anyhow};
+use sources::catalogue::{CATALOGUE_URL, Catalogue};
+use sources::{
+    Candidate, Credit, Http, SourceError, SourceKind, apod, image_library, iotd, validate,
+};
+use store::Store;
+use url::Url;
+
+/// An image on disk, ready to set.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ready {
+    pub id: String,
+    pub credit: Credit,
+    pub path: PathBuf,
+    pub dims: (u32, u32),
+}
+
+pub async fn iotd_candidates(http: &Http) -> Result<Vec<Candidate>, SourceError> {
+    let xml = http
+        .get_text(&Url::parse(iotd::FEED_URL).expect("valid"))
+        .await?;
+    Ok(iotd::candidates(&iotd::parse_feed(&xml)?))
+}
+
+pub async fn apod_candidate(http: &Http, key: Option<&str>) -> Result<Candidate, SourceError> {
+    let url = Url::parse_with_params(apod::API, [("api_key", key.unwrap_or(apod::DEMO_KEY))])
+        .expect("valid");
+    let json = http.get_text(&url).await?;
+    apod::parse(&json)?
+        .first()
+        .ok_or_else(|| SourceError::Parse("empty APOD response".into()))?
+        .to_candidate()
+}
+
+/// A NASA Image Library image. Title and credit are looked up when not given.
+pub async fn library_candidate(
+    http: &Http,
+    nasa_id: &str,
+    known: Option<(&str, &str)>,
+    dims: Option<(u32, u32)>,
+    kind: SourceKind,
+) -> Result<Candidate, SourceError> {
+    let assets = image_library::parse_assets(
+        &http
+            .get_text(
+                &Url::parse(&format!("{}/asset/{nasa_id}", image_library::API)).expect("valid"),
+            )
+            .await?,
+    )?;
+    let image_url = assets
+        .best()
+        .cloned()
+        .ok_or_else(|| SourceError::Rejected(format!("{nasa_id} has no full-size image")))?;
+    validate::check_url(&image_url)?;
+    let (title, credit) = match known {
+        Some((t, c)) => (t.to_owned(), c.to_owned()),
+        None => {
+            let url = Url::parse_with_params(
+                &format!("{}/search", image_library::API),
+                [("nasa_id", nasa_id)],
+            )
+            .expect("valid");
+            let page = image_library::parse_search(&http.get_text(&url).await?)?;
+            let item = page.items.into_iter().find(|i| i.nasa_id == nasa_id);
+            (
+                item.as_ref()
+                    .map_or_else(|| nasa_id.to_owned(), |i| i.title.clone()),
+                item.map_or_else(|| "NASA".to_owned(), |i| i.credit),
+            )
+        }
+    };
+    Ok(image_library::candidate(
+        nasa_id, &title, &credit, None, dims, image_url, kind,
+    ))
+}
+
+/// The catalogue: fresh from GitHub, else the last cached copy, else built in.
+pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
+    let path = store.catalogue_path();
+    match http
+        .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
+        .await
+        .ok()
+        .and_then(|t| Catalogue::parse(&t).ok().map(|c| (t, c)))
+    {
+        Some((text, cat)) => {
+            let _ = store::write_atomic(&path, text.as_bytes());
+            cat
+        }
+        None => cached_catalogue(store),
+    }
+}
+
+/// The cached or built-in catalogue, without touching the network.
+pub fn cached_catalogue(store: &Store) -> Catalogue {
+    std::fs::read_to_string(store.catalogue_path())
+        .ok()
+        .and_then(|t| Catalogue::parse(&t).ok())
+        .unwrap_or_else(|| {
+            tracing::info!("using the built-in catalogue");
+            Catalogue::embedded()
+        })
+}
+
+/// Download (or reuse) a candidate's original and check it is a usable image.
+pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready> {
+    let path = store.original_path(&c.id, c.image_url.path());
+    if !path.exists() {
+        tracing::info!("downloading {}", c.image_url);
+        http.download(&c.image_url, &path, validate::MAX_DOWNLOAD_BYTES)
+            .await?;
+    }
+    let dims = match imaging::probe(&path) {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = std::fs::remove_file(&path);
+            return Err(anyhow!(e));
+        }
+    };
+    if let Err(e) = validate::check_dimensions(dims.width, dims.height) {
+        let _ = std::fs::remove_file(&path);
+        return Err(anyhow!(e));
+    }
+    Ok(Ready {
+        id: c.id.clone(),
+        credit: c.credit.clone(),
+        path,
+        dims: dims.tuple(),
+    })
+}

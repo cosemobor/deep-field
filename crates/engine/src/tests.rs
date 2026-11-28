@@ -1,0 +1,316 @@
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+
+use display::Rect;
+use sources::Rights;
+use wallpaper::WallpaperError;
+
+use super::*;
+
+fn mon(id: &str, x: f64, y: f64, w: f64, h: f64, scale: f64) -> Monitor {
+    Monitor {
+        id: id.into(),
+        rect_pt: Rect::new(x, y, w, h),
+        px_size: ((w * scale) as u32, (h * scale) as u32),
+        scale,
+        is_primary: x == 0.0,
+    }
+}
+
+/// Ultrawide on the left, a Retina laptop to its right.
+fn two_screens() -> Layout {
+    Layout {
+        monitors: vec![
+            mon("LAPTOP", 5120.0, 0.0, 1512.0, 982.0, 2.0),
+            mon("ULTRAWIDE", 0.0, 0.0, 5120.0, 1440.0, 1.0),
+        ],
+    }
+}
+
+struct FakeSetter {
+    layout: Layout,
+    set: RefCell<Vec<(MonitorId, PathBuf, Scaling)>>,
+}
+
+impl FakeSetter {
+    fn new(layout: Layout) -> Self {
+        Self {
+            layout,
+            set: RefCell::new(Vec::new()),
+        }
+    }
+}
+
+impl WallpaperSetter for FakeSetter {
+    fn layout(&self) -> Result<Layout, WallpaperError> {
+        Ok(self.layout.clone())
+    }
+    fn set(&self, m: &MonitorId, p: &Path, s: Scaling) -> Result<(), WallpaperError> {
+        self.set.borrow_mut().push((m.clone(), p.to_owned(), s));
+        Ok(())
+    }
+    fn current(&self, m: &MonitorId) -> Result<Option<PathBuf>, WallpaperError> {
+        Ok(self
+            .set
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(id, _, _)| id == m)
+            .map(|(_, p, _)| p.clone()))
+    }
+}
+
+fn engine() -> (tempfile::TempDir, Engine) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path().to_owned()).unwrap();
+    (dir, Engine::new(store).unwrap())
+}
+
+fn ready(dir: &Path, id: &str, w: u32, h: u32) -> Ready {
+    let path = dir.join(format!("{id}.png"));
+    image::RgbImage::from_fn(w, h, |x, y| {
+        image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
+    })
+    .save(&path)
+    .unwrap();
+    Ready {
+        id: id.into(),
+        credit: Credit {
+            title: id.into(),
+            credit: "NASA".into(),
+            rights: Rights::NasaPublicDomain,
+            source: SourceKind::Catalogue,
+            source_url: url::Url::parse("https://images.nasa.gov/").unwrap(),
+            date: None,
+            description: None,
+        },
+        path,
+        dims: (w, h),
+    }
+}
+
+#[test]
+fn jobs_follow_the_monitor_mode() {
+    let l = two_screens();
+    let same = jobs(&l, MonitorMode::Same);
+    assert_eq!(same.len(), 1);
+    assert_eq!(same[0].monitors.len(), 2);
+    assert!(!same[0].span);
+
+    let per = jobs(&l, MonitorMode::PerMonitor);
+    assert_eq!(per.len(), 2);
+    // Ranked by position: the ultrawide (x = 0) is rank 0 whatever the OS order.
+    assert_eq!(per[0].monitors[0].id, "ULTRAWIDE");
+    assert_eq!((per[1].rank, per[1].count), (1, 2));
+
+    let span = jobs(&l, MonitorMode::Span);
+    assert_eq!(span.len(), 1);
+    assert!(span[0].span);
+
+    // Span with one screen is just Same.
+    let one = Layout {
+        monitors: vec![l.monitors[1].clone()],
+    };
+    assert!(!jobs(&one, MonitorMode::Span)[0].span);
+}
+
+#[test]
+fn span_targets_the_whole_canvas_at_the_highest_scale() {
+    let l = two_screens();
+    let span = &jobs(&l, MonitorMode::Span)[0];
+    assert_eq!(
+        targets(span, &l),
+        vec![((5120.0 + 1512.0) as u32 * 2, 1440 * 2)]
+    );
+    let same = &jobs(&l, MonitorMode::Same)[0];
+    assert_eq!(targets(same, &l), vec![(5120, 1440), (3024, 1964)]);
+}
+
+#[test]
+fn suitability_is_judged_per_screen() {
+    // The 2800×1400 nebula: fine on a laptop, soft on the ultrawide.
+    assert!(suits((2800, 1400), &[(3024, 1964)]));
+    assert!(suits((8192, 5464), &[(5120, 1440), (3024, 1964)]));
+    assert!(!suits((1200, 800), &[(5120, 1440)]));
+}
+
+#[test]
+fn settings_fingerprint_tracks_what_is_shown() {
+    let a = Settings::default();
+    let mut b = a.clone();
+    b.cache_limit_mb = 10; // housekeeping only
+    assert_eq!(settings_fingerprint(&a), settings_fingerprint(&b));
+    b.monitor_mode = MonitorMode::PerMonitor;
+    assert_ne!(settings_fingerprint(&a), settings_fingerprint(&b));
+}
+
+#[test]
+fn backoff_grows_then_caps() {
+    let mins: Vec<i64> = (1..=7).map(|a| state::backoff(a).num_minutes()).collect();
+    assert_eq!(mins, vec![1, 2, 5, 15, 60, 60, 60]);
+}
+
+#[test]
+fn state_round_trips_and_lock_is_exclusive() {
+    let (_d, e) = engine();
+    let st = State {
+        manual: Some(state::ManualFor {
+            slot: Some("d:2026-11-28".into()),
+            manual: Manual::Next { step: 2 },
+        }),
+        ..State::default()
+    };
+    st.save(e.store()).unwrap();
+    assert_eq!(State::load(e.store()), st);
+
+    let first = state::try_lock(e.store()).unwrap();
+    assert!(first.is_some());
+    assert!(state::try_lock(e.store()).unwrap().is_none());
+    drop(first);
+    assert!(state::try_lock(e.store()).unwrap().is_some());
+}
+
+#[test]
+fn same_mode_sets_the_original_on_every_screen() {
+    let (d, e) = engine();
+    let l = two_screens();
+    let s = FakeSetter::new(l.clone());
+    let r = ready(d.path(), "PIA1", 6000, 2000);
+    let chosen: Vec<(Job, Ready)> = jobs(&l, MonitorMode::Same)
+        .into_iter()
+        .map(|j| (j, r.clone()))
+        .collect();
+    let shown = e
+        .apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    let set = s.set.borrow();
+    assert_eq!(set.len(), 2);
+    assert!(set.iter().all(|(_, p, _)| *p == r.path));
+    assert!(set.iter().all(|(_, _, sc)| *sc == Scaling::Fill));
+    assert_eq!(shown[0].screens.len(), 2);
+    assert_eq!(e.store().history().unwrap().len(), 1);
+    // No renders folder for plain modes.
+    assert!(!e.store().renders_dir().exists());
+}
+
+#[test]
+fn small_image_is_fitted_not_cropped() {
+    let (d, e) = engine();
+    let l = Layout {
+        monitors: vec![mon("ULTRAWIDE", 0.0, 0.0, 5120.0, 1440.0, 1.0)],
+    };
+    let s = FakeSetter::new(l.clone());
+    let r = ready(d.path(), "PIA14417", 2800, 1400);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    assert_eq!(s.set.borrow()[0].2, Scaling::Fit);
+}
+
+#[test]
+fn per_monitor_mode_sets_each_screen_its_own_image() {
+    let (d, e) = engine();
+    let l = two_screens();
+    let s = FakeSetter::new(l.clone());
+    let js = jobs(&l, MonitorMode::PerMonitor);
+    let chosen = vec![
+        (js[0].clone(), ready(d.path(), "A", 6000, 2000)),
+        (js[1].clone(), ready(d.path(), "B", 4000, 3000)),
+    ];
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    let set = s.set.borrow();
+    assert_eq!(set[0].0, "ULTRAWIDE");
+    assert!(set[0].1.ends_with("A.png"));
+    assert_eq!(set[1].0, "LAPTOP");
+    assert!(set[1].1.ends_with("B.png"));
+    assert_eq!(e.store().history().unwrap().len(), 2);
+}
+
+#[test]
+fn span_mode_writes_one_exact_size_slice_per_screen() {
+    let (d, e) = engine();
+    let l = two_screens();
+    let s = FakeSetter::new(l.clone());
+    let r = ready(d.path(), "PANO", 3000, 700);
+    let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    let set = s.set.borrow();
+    assert_eq!(set.len(), 2);
+    for (id, path, _) in set.iter() {
+        assert!(path.starts_with(e.store().renders_dir()));
+        let m = l.monitors.iter().find(|m| &m.id == id).unwrap();
+        let dims = imaging::probe(path).unwrap();
+        assert_eq!(dims.tuple(), m.px_size);
+    }
+}
+
+#[test]
+fn dry_run_sets_nothing_and_writes_nothing() {
+    let (d, e) = engine();
+    let l = two_screens();
+    let s = FakeSetter::new(l.clone());
+    let r = ready(d.path(), "PANO", 3000, 700);
+    let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
+    let shown = e
+        .apply(&s, &l, &Settings::default(), &chosen, true, None)
+        .unwrap();
+    assert_eq!(shown[0].screens.len(), 2);
+    assert!(s.set.borrow().is_empty());
+    assert!(e.store().history().unwrap().is_empty());
+}
+
+#[test]
+fn scheduled_run_is_skipped_when_off_or_up_to_date() {
+    let (_d, e) = engine();
+    let l = two_screens();
+    let s = FakeSetter::new(l.clone());
+    let mut settings = Settings {
+        frequency: Frequency::Off,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Skipped(why) => assert!(why.contains("off")),
+        o => panic!("{o:?}"),
+    }
+
+    // Pretend this slot was applied with the current settings and layout.
+    settings.frequency = Frequency::Daily;
+    e.store().save_settings(&settings).unwrap();
+    let st = State {
+        applied: Some(state::Applied {
+            slot: Slot::now(Frequency::Daily).map(|s| s.id()),
+            settings_fp: settings_fingerprint(&settings),
+            layout_fp: l.fingerprint(),
+            at: Utc::now(),
+        }),
+        ..State::default()
+    };
+    st.save(e.store()).unwrap();
+    match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Skipped(why) => assert!(why.contains("up to date")),
+        o => panic!("{o:?}"),
+    }
+    assert!(s.set.borrow().is_empty());
+}
+
+#[test]
+fn a_pending_retry_defers_scheduled_runs() {
+    let (_d, e) = engine();
+    let s = FakeSetter::new(two_screens());
+    let st = State {
+        failure: Some(state::Failure {
+            attempts: 2,
+            next_at: Utc::now() + chrono::Duration::minutes(5),
+            reason: "network error".into(),
+        }),
+        ..State::default()
+    };
+    st.save(e.store()).unwrap();
+    match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Deferred(why) => assert!(why.contains("retrying")),
+        o => panic!("{o:?}"),
+    }
+}

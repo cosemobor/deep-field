@@ -11,6 +11,7 @@ license = "MIT"
 [workspace.dependencies]
 # Internal crates
 display = { path = "crates/display" }
+engine = { path = "crates/engine" }
 imaging = { path = "crates/imaging" }
 scheduler = { path = "crates/scheduler" }
 sources = { path = "crates/sources" }
@@ -45,3 +46,7 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay", "CGDisplayConfiguration", "CGImage", "CGColorSpace", "CGContext", "CGBitmapContext"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSDictionary", "NSError", "NSArray", "NSValue", "NSGeometry", "NSObjCRuntime", "NSPathUtilities", "NSEnumerator"] }
 objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageSource", "CGImageProperties", "objc2-core-graphics"] }
+
+# Optimise dependencies in dev/test builds (image decoding is very slow unoptimised).
+[profile.dev.package."*"]
+opt-level = 2

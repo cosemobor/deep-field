@@ -1,24 +1,22 @@
 //! `wallpapers`: command-line front end for NASA Wallpapers (unofficial).
 //!
 //! AppKit must be used from the main thread, so `main` owns the wallpaper
-//! setter and drives async network work with a current-thread runtime.
+//! setter; the engine drives network work on a current-thread runtime.
 
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use chrono::Utc;
+use chrono::{Local, Timelike, Utc};
 use clap::{Parser, Subcommand, ValueEnum};
 use display::Layout;
-use imaging::{Fit, FitMode, probe};
+use engine::{Engine, Manual, Options, Outcome, Request, State, short};
+use imaging::FitMode;
 use scheduler::{Frequency, Slot};
-use sources::catalogue::{CATALOGUE_URL, Catalogue};
-use sources::{Candidate, Http, SourceError, SourceKind, apod, image_library, iotd, validate};
-use store::{AppliedRender, DailySource, HistoryEntry, Store};
-use url::Url;
-use wallpaper::{Scaling, WallpaperSetter};
+use store::{DailySource, MonitorMode, Store};
+use wallpaper::WallpaperSetter;
 
 const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by NASA.";
+const SPACES_NOTE: &str = "Note: macOS changes the desktop (Space) you're on. Switch desktops and run it again to set others.";
 
 #[derive(Parser)]
 #[command(name = "wallpapers", version, about = "NASA Wallpapers (unofficial): wallpapers from NASA imagery.", after_help = DISCLAIMER)]
@@ -32,24 +30,41 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Set today's wallpaper (NASA Image of the Day by default).
+    /// Set the wallpaper for now (today's NASA Image of the Day by default).
     Today {
-        /// Where today's image comes from (defaults to your settings).
+        /// Where the daily image comes from (defaults to your settings).
         #[arg(long, value_enum)]
         source: Option<SourceArg>,
         #[command(flatten)]
-        render: RenderArgs,
-        /// Download and report, but don't change the wallpaper.
-        #[arg(long)]
-        dry_run: bool,
+        common: Common,
     },
     /// Set a specific NASA Image Library image, e.g. `wallpapers set PIA14417`.
     Set {
         nasa_id: String,
         #[command(flatten)]
-        render: RenderArgs,
-        #[arg(long)]
-        dry_run: bool,
+        common: Common,
+    },
+    /// Show the next image in the shared order (until the next scheduled change).
+    Next {
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Show a random catalogue image (until the next scheduled change).
+    Random {
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Apply the schedule once: changes the wallpaper only if it's due.
+    Tick,
+    /// Keep running and change the wallpaper on schedule (checks every minute).
+    Daemon,
+    /// Show settings, schedule state and the download queue.
+    Status,
+    /// Show or change settings, e.g. `wallpapers config frequency hourly`.
+    Config {
+        /// frequency | monitors | fit | source | categories | crop | queue-depth
+        key: Option<String>,
+        value: Option<String>,
     },
     /// List monitors with their ids, positions and pixel sizes.
     Monitors {
@@ -58,24 +73,27 @@ enum Command {
     },
     /// Check each screen still shows what we last set (exit code 3 if not).
     Verify,
-    /// Print the credit for the current wallpaper.
+    /// Print the credit for the current wallpaper(s).
     Credit,
     /// Show which catalogue image a slot picks (same for everyone).
     Pick {
         /// Slot ordinal (defaults to today's daily slot).
         #[arg(long)]
         slot: Option<i64>,
-        /// Comma-separated category ids (default: all).
+        /// Comma-separated category ids (default: your settings).
         #[arg(long, value_delimiter = ',')]
-        categories: Vec<String>,
+        categories: Option<Vec<String>>,
     },
 }
 
-#[derive(clap::Args, Clone)]
-struct RenderArgs {
-    /// How to fit the image (defaults to your settings: auto).
+#[derive(clap::Args, Clone, Default)]
+struct Common {
+    /// How to fit the image (defaults to your settings).
     #[arg(long, value_enum)]
     fit: Option<FitArg>,
+    /// Pick and download, but don't change the wallpaper.
+    #[arg(long)]
+    dry_run: bool,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -83,6 +101,16 @@ enum SourceArg {
     Iotd,
     Catalogue,
     Apod,
+}
+
+impl From<SourceArg> for DailySource {
+    fn from(s: SourceArg) -> Self {
+        match s {
+            SourceArg::Iotd => DailySource::ImageOfTheDay,
+            SourceArg::Catalogue => DailySource::Catalogue,
+            SourceArg::Apod => DailySource::Apod,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -126,59 +154,18 @@ fn main() {
 
 fn run(cli: Cli) -> Result<i32> {
     let store = Store::open_default()?;
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
     match cli.command {
-        Command::Monitors { json } => {
-            let layout = setter()?.layout()?;
-            print_monitors(&layout, json)?;
-        }
-        Command::Today {
-            source,
-            render,
-            dry_run,
-        } => {
-            let settings = store.settings()?;
-            let source = source.map_or(settings.daily_source, |s| match s {
-                SourceArg::Iotd => DailySource::ImageOfTheDay,
-                SourceArg::Catalogue => DailySource::Catalogue,
-                SourceArg::Apod => DailySource::Apod,
-            });
-            let http = Http::new()?;
-            let candidates = rt.block_on(todays_candidates(&http, &store, source, &settings))?;
-            let slot = Slot::now(Frequency::Daily).map(|s| s.id());
-            apply(&rt, &http, &store, candidates, &render, dry_run, slot)?;
-        }
-        Command::Set {
-            nasa_id,
-            render,
-            dry_run,
-        } => {
-            let http = Http::new()?;
-            let cand = rt.block_on(library_candidate(
-                &http,
-                &nasa_id,
-                None,
-                None,
-                None,
-                SourceKind::ImageLibrary,
-            ))?;
-            apply(&rt, &http, &store, vec![cand], &render, dry_run, None)?;
-        }
+        Command::Monitors { json } => print_monitors(&setter()?.layout()?, json)?,
         Command::Verify => return verify(&store),
-        Command::Credit => match store.last_applied()? {
-            Some(h) => match store.credit(&h.image_id)? {
-                Some(c) => print_credit(&c),
-                None => println!("No credit stored for {}", h.image_id),
-            },
-            None => println!("No wallpaper has been set yet. Try `wallpapers today`."),
-        },
+        Command::Credit => credit(&store)?,
+        Command::Status => status(&store)?,
+        Command::Config { key, value } => config(&store, key, value)?,
         Command::Pick { slot, categories } => {
-            let http = Http::new()?;
-            let cat = rt.block_on(load_catalogue(&http, &store));
+            let engine = Engine::new(store)?;
+            let cats = categories.unwrap_or(engine.store().settings()?.categories);
+            let cat = engine.catalogue();
             let slot = slot.unwrap_or_else(|| Slot::now(Frequency::Daily).map_or(0, |s| s.ordinal));
-            match cat.pick(&categories, slot, 0, 1, 0) {
+            match cat.pick(&cats, slot, 0, 1, 0) {
                 Some(i) => println!(
                     "slot {slot} (catalogue v{}): {} — {} — {} ({}×{})",
                     cat.version, i.nasa_id, i.title, i.credit, i.width, i.height
@@ -186,336 +173,142 @@ fn run(cli: Cli) -> Result<i32> {
                 None => println!("no images in those categories"),
             }
         }
+        Command::Today { source, common } => {
+            let opts = Options {
+                source: source.map(DailySource::from),
+                ..options(&common)
+            };
+            return once(store, Request::Now, &opts);
+        }
+        Command::Set { nasa_id, common } => {
+            return once(
+                store,
+                Request::Manual(Manual::Image { id: nasa_id }),
+                &options(&common),
+            );
+        }
+        Command::Next { common } => {
+            let step = match State::load(&store).manual.map(|m| m.manual) {
+                Some(Manual::Next { step }) => step + 1,
+                _ => 1,
+            };
+            return once(
+                store,
+                Request::Manual(Manual::Next { step }),
+                &options(&common),
+            );
+        }
+        Command::Random { common } => {
+            let seed = Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
+            return once(
+                store,
+                Request::Manual(Manual::Random { seed }),
+                &options(&common),
+            );
+        }
+        Command::Tick => return once(store, Request::Scheduled, &Options::default()),
+        Command::Daemon => daemon(store)?,
     }
     Ok(0)
+}
+
+fn options(c: &Common) -> Options {
+    Options {
+        dry_run: c.dry_run,
+        fit: c.fit.map(FitMode::from),
+        source: None,
+    }
 }
 
 fn setter() -> Result<Box<dyn WallpaperSetter>> {
     wallpaper::platform_setter().context("cannot access the desktop")
 }
 
-// ---------- choosing an image ----------
-
-async fn todays_candidates(
-    http: &Http,
-    store: &Store,
-    source: DailySource,
-    settings: &store::Settings,
-) -> Result<Vec<Candidate>> {
-    let mut out = Vec::new();
-    if source == DailySource::Apod {
-        match apod_candidate(http, settings.apod_api_key.as_deref()).await {
-            Ok(c) => out.push(c),
-            Err(e) => eprintln!("APOD unavailable ({e}); using the next source."),
-        }
-    }
-    if matches!(source, DailySource::ImageOfTheDay | DailySource::Apod) {
-        match iotd_candidates(http).await {
-            Ok(mut c) => {
-                c.truncate(3); // today's, plus a couple of recent fallbacks
-                out.extend(c);
-            }
-            Err(e) => eprintln!("NASA Image of the Day unavailable ({e}); using the catalogue."),
-        }
-    }
-    // The catalogue is always the last resort (and the only source in Catalogue mode).
-    let cat = load_catalogue(http, store).await;
-    let slot = Slot::now(Frequency::Daily).map_or(0, |s| s.ordinal);
-    for offset in 0..3 {
-        if let Some(item) = cat.pick(&settings.categories, slot, 0, 1, offset) {
-            match library_candidate(
-                http,
-                &item.nasa_id,
-                Some(&item.title),
-                Some(&item.credit),
-                Some((item.width, item.height)),
-                SourceKind::Catalogue,
-            )
-            .await
-            {
-                Ok(c) => out.push(c),
-                Err(e) => tracing::info!("catalogue item {} unavailable: {e}", item.nasa_id),
-            }
-            if out.len() >= 4 {
-                break;
-            }
-        }
-    }
-    if out.is_empty() {
-        bail!("no image source is reachable; the current wallpaper is unchanged");
-    }
-    Ok(out)
-}
-
-async fn iotd_candidates(http: &Http) -> Result<Vec<Candidate>, SourceError> {
-    let xml = http
-        .get_text(&Url::parse(iotd::FEED_URL).expect("valid"))
-        .await?;
-    Ok(iotd::candidates(&iotd::parse_feed(&xml)?))
-}
-
-async fn apod_candidate(http: &Http, key: Option<&str>) -> Result<Candidate, SourceError> {
-    let url = Url::parse_with_params(apod::API, [("api_key", key.unwrap_or(apod::DEMO_KEY))])
-        .expect("valid");
-    let json = http.get_text(&url).await?;
-    apod::parse(&json)?
-        .first()
-        .ok_or_else(|| SourceError::Parse("empty APOD response".into()))?
-        .to_candidate()
-}
-
-async fn library_candidate(
-    http: &Http,
-    nasa_id: &str,
-    title: Option<&str>,
-    credit: Option<&str>,
-    dims: Option<(u32, u32)>,
-    kind: SourceKind,
-) -> Result<Candidate, SourceError> {
-    let assets = image_library::parse_assets(
-        &http
-            .get_text(
-                &Url::parse(&format!("{}/asset/{nasa_id}", image_library::API)).expect("valid"),
-            )
-            .await?,
-    )?;
-    let image_url = assets
-        .best()
-        .cloned()
-        .ok_or_else(|| SourceError::Rejected(format!("{nasa_id} has no full-size image")))?;
-    validate::check_url(&image_url)?;
-    let (title, credit) = match (title, credit) {
-        (Some(t), Some(c)) => (t.to_owned(), c.to_owned()),
-        _ => {
-            // Look up title and credit from search when not given.
-            let url = Url::parse_with_params(
-                &format!("{}/search", image_library::API),
-                [("nasa_id", nasa_id)],
-            )
-            .expect("valid");
-            let page = image_library::parse_search(&http.get_text(&url).await?)?;
-            let item = page.items.into_iter().find(|i| i.nasa_id == nasa_id);
-            (
-                item.as_ref()
-                    .map_or_else(|| nasa_id.to_owned(), |i| i.title.clone()),
-                item.map_or_else(|| "NASA".to_owned(), |i| i.credit),
-            )
-        }
-    };
-    Ok(image_library::candidate(
-        nasa_id, &title, &credit, None, dims, image_url, kind,
-    ))
-}
-
-async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
-    let path = store.catalogue_path();
-    match http
-        .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
-        .await
-        .ok()
-        .and_then(|t| Catalogue::parse(&t).ok().map(|c| (t, c)))
-    {
-        Some((text, cat)) => {
-            let _ = store::write_atomic(&path, text.as_bytes());
-            cat
-        }
-        None => std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|t| Catalogue::parse(&t).ok())
-            .unwrap_or_else(|| {
-                tracing::info!("using the built-in catalogue");
-                Catalogue::embedded()
-            }),
-    }
-}
-
-// ---------- applying ----------
-
-fn apply(
-    rt: &tokio::runtime::Runtime,
-    http: &Http,
-    store: &Store,
-    candidates: Vec<Candidate>,
-    args: &RenderArgs,
-    dry_run: bool,
-    slot: Option<String>,
-) -> Result<()> {
-    let settings = store.settings()?;
-    let fit_mode = args.fit.map_or(settings.fit, FitMode::from);
+/// Run the engine once and report. Exit code 2 if nothing could be applied.
+fn once(store: Store, req: Request, opts: &Options) -> Result<i32> {
+    let engine = Engine::new(store)?;
     let setter = setter()?;
-    let layout = setter.layout()?;
+    let outcome = engine.run(setter.as_ref(), req, opts)?;
+    Ok(report(&outcome, opts.dry_run))
+}
 
-    // Download the first candidate that turns out to be a usable image.
-    let (cand, original, dims) = rt.block_on(async {
-        let mut last_err = None;
-        for c in candidates {
-            match fetch(http, store, &c).await {
-                Ok((path, dims)) => return Ok((c, path, dims)),
-                Err(e) => {
-                    eprintln!("Skipping \"{}\": {e}", c.credit.title);
-                    last_err = Some(e);
+fn report(outcome: &Outcome, dry_run: bool) -> i32 {
+    match outcome {
+        Outcome::Applied(shown) => {
+            println!(
+                "{}",
+                if dry_run {
+                    "Would show:"
+                } else {
+                    "Now showing:"
                 }
-            }
-        }
-        Err(last_err.map_or_else(
-            || anyhow::anyhow!("no candidates"),
-            |e| anyhow::anyhow!("no usable image ({e})"),
-        ))
-    })?;
-
-    // The original is set as-is and macOS does the scaling: nothing is
-    // re-encoded or saved besides the download itself.
-    println!(
-        "{}",
-        if dry_run {
-            "Would show:"
-        } else {
-            "Now showing:"
-        }
-    );
-    let mut applied = Vec::new();
-    for m in &layout.monitors {
-        let decision = imaging::choose_fit(dims.tuple(), m.px_size, fit_mode);
-        let scaling = match decision.fit {
-            Fit::Fill => Scaling::Fill,
-            Fit::FitBlur => Scaling::Fit,
-            Fit::Center => Scaling::Center,
-        };
-        println!(
-            "  {} {}×{}: {scaling:?}{}",
-            short(&m.id),
-            m.px_size.0,
-            m.px_size.1,
-            decision
-                .warning
-                .map(|w| format!(" (warning: {w})"))
-                .unwrap_or_default()
-        );
-        applied.push((
-            AppliedRender {
-                monitor: m.id.clone(),
-                path: original.clone(),
-            },
-            scaling,
-        ));
-    }
-
-    if !dry_run {
-        for (r, scaling) in &applied {
-            setter
-                .set(&r.monitor, &r.path, *scaling)
-                .with_context(|| format!("setting wallpaper on {}", short(&r.monitor)))?;
-        }
-        confirm(setter.as_ref(), &applied);
-        store.save_credit(&cand.id, &cand.credit)?;
-        store.append_history(&HistoryEntry {
-            applied_at: Utc::now(),
-            slot,
-            image_id: cand.id.clone(),
-            renders: applied.iter().map(|(r, _)| r.clone()).collect(),
-        })?;
-        // Your other desktops may still show the last few images, so keep the
-        // originals of the 3 most recent changes; delete the rest. Also clear
-        // renders left by older versions.
-        let mut keep: Vec<PathBuf> = Vec::new();
-        for e in store.history()?.iter().rev() {
-            for r in &e.renders {
-                if !keep.contains(&r.path) {
-                    keep.push(r.path.clone());
-                }
-            }
-            if keep.len() >= 3 {
-                break;
-            }
-        }
-        store.prune_originals(&keep)?;
-        let _ = std::fs::remove_dir_all(store.renders_dir());
-        // macOS keeps a screen-sized copy of every wallpaper forever; clear old ones.
-        let pruned = wallpaper::system_cache::prune_default();
-        if pruned.files > 0 {
-            tracing::info!(
-                "cleared {} old macOS wallpaper copies ({} MB)",
-                pruned.files,
-                pruned.bytes / 1_000_000
             );
+            for s in shown {
+                for (m, px, how) in &s.screens {
+                    println!("  {} {}×{}: {how}", short(m), px.0, px.1);
+                }
+                for w in &s.warnings {
+                    println!("  (warning: {w})");
+                }
+                print_credit(&s.credit);
+            }
+            if !dry_run {
+                println!("{SPACES_NOTE}");
+            }
+            println!("{DISCLAIMER}");
+            0
+        }
+        Outcome::Skipped(why) => {
+            println!("Nothing to do: {why}.");
+            0
+        }
+        Outcome::Deferred(why) => {
+            eprintln!("Not changed: {why}.");
+            2
         }
     }
-    print_credit(&cand.credit);
-    Ok(())
 }
 
-/// Download (or reuse) the original and check it is a usable size.
-async fn fetch(
-    http: &Http,
-    store: &Store,
-    c: &Candidate,
-) -> Result<(PathBuf, imaging::Dimensions)> {
-    let path = store.original_path(&c.id, c.image_url.path());
-    if !path.exists() {
-        tracing::info!("downloading {}", c.image_url);
-        http.download(&c.image_url, &path, validate::MAX_DOWNLOAD_BYTES)
-            .await?;
-    }
-    let dims = match probe(&path) {
-        Ok(d) => d,
-        Err(e) => {
-            let _ = std::fs::remove_file(&path);
-            return Err(e.into());
-        }
-    };
-    if let Err(e) = validate::check_dimensions(dims.width, dims.height) {
-        let _ = std::fs::remove_file(&path);
-        return Err(e.into());
-    }
-    Ok((path, dims))
-}
-
-/// macOS sometimes applies wallpapers late (or not at all on some Tahoe
-/// builds): read back and retry once, warning rather than failing.
-fn confirm(setter: &dyn WallpaperSetter, applied: &[(AppliedRender, Scaling)]) {
-    for (r, scaling) in applied {
-        let ok = (0..4).any(|i| {
-            if i > 0 {
-                std::thread::sleep(Duration::from_millis(500));
+/// Check once a minute, on the minute. Reads the wall clock each time, so
+/// sleep, wake and clock changes sort themselves out on the next check.
+fn daemon(store: Store) -> Result<()> {
+    let engine = Engine::new(store)?;
+    let setter = setter()?;
+    println!("Running. Checking the schedule every minute; press Ctrl-C to stop.");
+    loop {
+        match engine.run(setter.as_ref(), Request::Scheduled, &Options::default()) {
+            Ok(o @ Outcome::Applied(_)) => {
+                print!("[{}] ", Local::now().format("%H:%M"));
+                report(&o, false);
             }
-            setter
-                .current(&r.monitor)
-                .ok()
-                .flatten()
-                .is_some_and(|p| same(&p, &r.path))
-        });
-        if !ok {
-            let _ = setter.set(&r.monitor, &r.path, *scaling);
-            std::thread::sleep(Duration::from_millis(500));
-            if !setter
-                .current(&r.monitor)
-                .ok()
-                .flatten()
-                .is_some_and(|p| same(&p, &r.path))
-            {
-                eprintln!(
-                    "warning: macOS hasn't confirmed the new wallpaper on {} yet; it may appear shortly.",
-                    short(&r.monitor)
-                );
+            Ok(Outcome::Deferred(why)) => {
+                eprintln!("[{}] Not changed: {why}.", Local::now().format("%H:%M"))
             }
+            Ok(Outcome::Skipped(why)) => tracing::info!("{why}"),
+            Err(e) => eprintln!("[{}] error: {e:#}", Local::now().format("%H:%M")),
         }
+        let secs = 60 - u64::from(Local::now().second()).min(59);
+        std::thread::sleep(Duration::from_secs(secs));
     }
 }
 
 fn verify(store: &Store) -> Result<i32> {
-    let Some(last) = store.last_applied()? else {
+    let round = last_round(store)?;
+    if round.is_empty() {
         println!("No wallpaper has been set yet.");
         return Ok(0);
-    };
+    }
     let setter = setter()?;
     let mut ok = true;
-    for r in &last.renders {
+    for r in round.iter().flat_map(|e| &e.renders) {
         match setter.current(&r.monitor) {
-            Ok(Some(p)) if same(&p, &r.path) => println!("  {}: OK", short(&r.monitor)),
+            Ok(Some(p)) if engine::same_file(&p, &r.path) => {
+                println!("  {}: OK", short(&r.monitor))
+            }
             Ok(other) => {
                 ok = false;
                 println!(
-                    "  {}: shows {} (expected ours)",
+                    "  {}: shows {} (expected ours; on another desktop this is normal)",
                     short(&r.monitor),
                     other.map_or("nothing".into(), |p| p.display().to_string())
                 );
@@ -529,7 +322,173 @@ fn verify(store: &Store) -> Result<i32> {
     Ok(if ok { 0 } else { 3 })
 }
 
-// ---------- output helpers ----------
+/// The entries from the most recent change (one per image).
+fn last_round(store: &Store) -> Result<Vec<store::HistoryEntry>> {
+    let history = store.history()?;
+    let Some(last) = history.last().map(|e| e.applied_at) else {
+        return Ok(Vec::new());
+    };
+    Ok(history
+        .into_iter()
+        .filter(|e| e.applied_at == last)
+        .collect())
+}
+
+fn credit(store: &Store) -> Result<()> {
+    let round = last_round(store)?;
+    if round.is_empty() {
+        println!("No wallpaper has been set yet. Try `wallpapers today`.");
+        return Ok(());
+    }
+    for e in round {
+        match store.credit(&e.image_id)? {
+            Some(c) => print_credit(&c),
+            None => println!("No credit stored for {}", e.image_id),
+        }
+    }
+    println!("{DISCLAIMER}");
+    Ok(())
+}
+
+fn status(store: &Store) -> Result<()> {
+    let s = store.settings()?;
+    println!(
+        "Settings ({}):",
+        store.root().join("settings.toml").display()
+    );
+    print_settings(&s);
+    let st = State::load(store);
+    match Slot::now(s.frequency) {
+        Some(slot) => println!("Current slot:   {}", slot.id()),
+        None => println!("Current slot:   none (automatic changes are off)"),
+    }
+    match &st.applied {
+        Some(a) => println!(
+            "Last applied:   {} at {}",
+            a.slot.as_deref().unwrap_or("manual"),
+            a.at.with_timezone(&Local).format("%Y-%m-%d %H:%M")
+        ),
+        None => println!("Last applied:   never"),
+    }
+    if let Some(m) = &st.manual {
+        println!("Manual choice:  {:?} (until the next change)", m.manual);
+    }
+    if let Some(f) = &st.failure {
+        println!(
+            "Problem:        {} (attempt {}, retrying at {})",
+            f.reason,
+            f.attempts,
+            f.next_at.with_timezone(&Local).format("%H:%M")
+        );
+    }
+    println!("Download queue: {} image(s)", st.queue.len());
+    for q in &st.queue {
+        println!(
+            "  slot {} screen {}: {} — {}",
+            q.slot,
+            q.rank + 1,
+            q.id,
+            q.credit.title
+        );
+    }
+    Ok(())
+}
+
+fn print_settings(s: &store::Settings) {
+    println!("  frequency     {}", enum_name(&s.frequency));
+    println!("  monitors      {}", enum_name(&s.monitor_mode));
+    println!("  fit           {}", enum_name(&s.fit));
+    println!("  source        {}", enum_name(&s.daily_source));
+    println!(
+        "  categories    {}",
+        if s.categories.is_empty() {
+            "all".to_owned()
+        } else {
+            s.categories.join(",")
+        }
+    );
+    println!("  crop          {} (span only)", s.crop_position);
+    println!("  queue-depth   {}", s.queue_depth);
+}
+
+fn enum_name<T: serde::Serialize>(v: &T) -> String {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|v| v.as_str().map(|s| s.replace('_', "-")))
+        .unwrap_or_default()
+}
+
+fn config(store: &Store, key: Option<String>, value: Option<String>) -> Result<()> {
+    let mut s = store.settings()?;
+    let (Some(key), Some(value)) = (key, value) else {
+        print_settings(&s);
+        return Ok(());
+    };
+    let v = value.trim().to_lowercase();
+    match key.as_str() {
+        "frequency" => {
+            s.frequency = match v.as_str() {
+                "off" => Frequency::Off,
+                "hourly" => Frequency::Hourly,
+                "every-3h" | "3h" => Frequency::Every3h,
+                "daily" => Frequency::Daily,
+                _ => bail!("frequency is one of: off, hourly, every-3h, daily"),
+            }
+        }
+        "monitors" => {
+            s.monitor_mode = match v.as_str() {
+                "same" => MonitorMode::Same,
+                "per-monitor" | "different" => MonitorMode::PerMonitor,
+                "span" => MonitorMode::Span,
+                _ => bail!("monitors is one of: same, per-monitor, span"),
+            }
+        }
+        "fit" => {
+            s.fit = match v.as_str() {
+                "auto" => FitMode::Auto,
+                "fill" => FitMode::Fill,
+                "fit" => FitMode::FitBlur,
+                "center" => FitMode::Center,
+                _ => bail!("fit is one of: auto, fill, fit, center"),
+            }
+        }
+        "source" => {
+            s.daily_source = match v.as_str() {
+                "iotd" | "image-of-the-day" => DailySource::ImageOfTheDay,
+                "catalogue" | "catalog" => DailySource::Catalogue,
+                "apod" => DailySource::Apod,
+                _ => bail!("source is one of: iotd, catalogue, apod"),
+            }
+        }
+        "categories" => {
+            s.categories = if v == "all" {
+                Vec::new()
+            } else {
+                let known = engine::fetch::cached_catalogue(store);
+                let ids: Vec<String> = v.split(',').map(|c| c.trim().to_owned()).collect();
+                let valid = known.category_ids();
+                if let Some(bad) = ids.iter().find(|c| !valid.contains(&c.as_str())) {
+                    bail!("unknown category {bad}; choose from: {}", valid.join(", "));
+                }
+                ids
+            }
+        }
+        "crop" => {
+            let c: f64 = v
+                .parse()
+                .context("crop is a number from 0 (top) to 1 (bottom)")?;
+            s.crop_position = c.clamp(0.0, 1.0);
+        }
+        "queue-depth" => s.queue_depth = v.parse().context("queue-depth is a whole number")?,
+        _ => bail!(
+            "unknown setting {key}; try: frequency, monitors, fit, source, categories, crop, queue-depth"
+        ),
+    }
+    store.save_settings(&s)?;
+    print_settings(&s);
+    println!("Saved. The next `wallpapers tick` (or the running daemon) applies it.");
+    Ok(())
+}
 
 fn print_credit(c: &sources::Credit) {
     println!("{}", c.one_line());
@@ -537,7 +496,6 @@ fn print_credit(c: &sources::Credit) {
         println!("  (3rd-party image: credit required; ask the owner before reusing it)");
     }
     println!("About this image: {}", c.source_url);
-    println!("{DISCLAIMER}");
 }
 
 fn print_monitors(layout: &Layout, json: bool) -> Result<()> {
@@ -558,12 +516,4 @@ fn print_monitors(layout: &Layout, json: bool) -> Result<()> {
         );
     }
     Ok(())
-}
-
-fn short(id: &str) -> &str {
-    id.get(..8).unwrap_or(id)
-}
-
-fn same(a: &Path, b: &Path) -> bool {
-    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
 }

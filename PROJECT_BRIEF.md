@@ -14,7 +14,7 @@ Detailed plans for each phase are in the Linear project "Wallpapers: NASA imager
 2. **A new NASA picture every day by default,** the same image for everyone. The default source is NASA's Image of the Day; see Data sources.
 3. **Choice of frequency and categories.** Change the wallpaper Off (manual only), Hourly, Every 3h or Daily. Optionally limit it to chosen categories.
 4. **Browse the library.** Search NASA's image library and set any image in one click.
-5. **Multiple monitors.** Show the same image on every screen, a different image per screen, or one image spanning all screens.
+5. **Multiple monitors and desktops.** Show the same image on every screen, a different image per screen, or one image spanning all screens. A separate setting chooses whether a change applies to all desktops (Spaces, the default) or only the one you're on.
 6. **Look great on ultrawide screens.** Handle 32:9 well instead of producing a blurry, badly cropped image.
 7. **Credit the photographers.** Always show who made each image. This is required.
 8. **Native-feeling on both platforms.** A menu-bar app on macOS and a system-tray app on Windows, launching at login and light on resources.
@@ -64,6 +64,7 @@ Verified 2026-11-28.
   - `pick = perm[(slot_ordinal × monitor_count + monitor_rank) mod len]`.
   - This gives no repeats within a cycle, and needs no local history.
 - **Only high-resolution images that look good wide go in.** Screen fit changes the rendering, never which image is picked.
+  - Reject soft or heavily compressed files, not just small ones: require at least about 4000 px on the long side and at least 0.5 bytes per pixel. PIA14417 (2800×1400, 500 KB) looks low-res on a 5120×1440 screen.
 - **Draft categories:** Galaxies & nebulae, Hubble, Webb, Earth from space, Today's Earth (EPIC), Planets & moons, Mars, Apollo & history, Launches, and NASA Image of the Day.
 - **Curation:** a Python script proposes candidates that pass the scoring threshold, and the owner reviews them.
 
@@ -109,6 +110,8 @@ Verified 2026-11-28.
   - **Read-back:** read the value back after setting it to confirm it applied, and retry if not. macOS Tahoe has reported bugs.
   - **Filenames:** use a unique filename per render, `{hash}-{uuid}-{w}x{h}.png`. Never delete a file that's currently set.
   - **Spaces:** macOS only changes the Space each screen is currently showing, and there's no API for all Spaces. Re-apply on `NSWorkspaceActiveSpaceDidChangeNotification`, observed on the workspace's own notification center. Never write to the wallpaper store plist.
+    - Tested on Tahoe: System Settings' "Show on all Spaces" does not change this. The API still updates only the current Space.
+    - Setting "Desktops: All (default) | Only the current one". With "Only the current one", the app never re-applies on a Space switch, so each desktop keeps what it had.
 - **Windows:** call `IDesktopWallpaper` through the `windows` crate, on a dedicated COM thread.
   - Set one image per monitor. Use our own per-monitor slices for span.
   - Write PNG, because Windows recompresses JPEG wallpapers.
@@ -204,7 +207,7 @@ Escape `&` in titles and truncate long ones. Use a monochrome template icon on m
 
 0. **Trial builds:** save source fixtures, set up the workspace skeleton, and build a hello-world tray app. Prove the unsigned release path: a browser download, the Open Anyway flow, and an update from 0.0.1 to 0.0.2.
 1. **Command-line core (macOS):** sources (Image of the Day default, catalogue fallback) with validation; rendering; setting the wallpaper with read-back; credits; tests.
-2. **Monitors, spanning, scheduling:** all monitor and fit modes, update frequency, categories, prefetch, offline handling.
+2. **Monitors, spanning, scheduling:** all monitor and fit modes, the desktops (Spaces) setting and re-apply on Space switch, update frequency, categories, prefetch, offline handling.
 3. **Menu-bar app:** Tauri tray app, re-apply on Space and wake, settings, updater, launch at login. Public unsigned Mac release on X.
 4. **Library browser:** search, categories, "Fits my screens", previews, set per monitor.
 5. **Windows (deferred, 2026-11-28):** `IDesktopWallpaper`, NSIS installer, VM testing. macOS is the release path for now. Keep platform code behind traits so Windows can be added later without rework.

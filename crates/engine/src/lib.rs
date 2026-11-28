@@ -126,11 +126,18 @@ pub fn targets(job: &Job, layout: &Layout) -> Vec<(u32, u32)> {
     }
 }
 
-/// Whether an image looks sharp enough on every target.
+/// Whether an image fills every target edge to edge without enlarging
+/// (no softness) or extreme cropping.
 pub fn suits(dims: (u32, u32), targets: &[(u32, u32)]) -> bool {
+    targets.iter().all(|&t| imaging::fills_sharply(dims, t))
+}
+
+/// The worst fill quality across targets (for ranking fallbacks).
+fn fit_rank(dims: (u32, u32), targets: &[(u32, u32)]) -> f64 {
     targets
         .iter()
-        .all(|&t| imaging::acceptable_for_auto(dims, t))
+        .map(|&t| imaging::fill_quality(dims, t))
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Fingerprint of the settings that change what is shown.
@@ -403,7 +410,11 @@ impl Engine {
         if order.is_empty() {
             bail!("no images in the selected categories");
         }
-        for k in 0..MAX_TRIES * job.count.max(1) {
+        // Walk the shared order; only images that fill these screens sharply
+        // are downloaded. Remember the closest miss in case none does.
+        let mut fallback: Option<&Item> = None;
+        let mut downloads = 0;
+        for k in 0..order.len() {
             let item: &Item = match random {
                 Some(seed) => {
                     let i = (seed as usize)
@@ -425,11 +436,33 @@ impl Engine {
                     }
                 }
             };
-            if used.contains(&item.nasa_id) || !suits((item.width, item.height), &targets) {
+            if used.contains(&item.nasa_id) {
                 continue;
             }
+            let dims = (item.width, item.height);
+            if !suits(dims, &targets) {
+                if fallback.is_none_or(|f| {
+                    fit_rank(dims, &targets) > fit_rank((f.width, f.height), &targets)
+                }) {
+                    fallback = Some(item);
+                }
+                continue;
+            }
+            if downloads == MAX_TRIES {
+                break;
+            }
+            downloads += 1;
             let r = self.resolve_item(item, st);
             if let Some(r) = try_ready(r, true) {
+                return Ok(r);
+            }
+        }
+        if let Some(item) = fallback {
+            tracing::info!(
+                "nothing fills these screens sharply; using the closest, {}",
+                item.nasa_id
+            );
+            if let Some(r) = try_ready(self.resolve_item(item, st), false) {
                 return Ok(r);
             }
         }
@@ -676,7 +709,7 @@ impl Engine {
                     continue;
                 }
                 let targets = targets(job, layout);
-                let item = (0..MAX_TRIES).find_map(|k| {
+                let item = (0..catalogue.order(&settings.categories).len()).find_map(|k| {
                     catalogue
                         .pick(&settings.categories, ordinal, job.rank, job.count, k)
                         .filter(|i| suits((i.width, i.height), &targets))

@@ -128,10 +128,19 @@ fn span_targets_the_whole_canvas_at_the_highest_scale() {
 
 #[test]
 fn suitability_is_judged_per_screen() {
-    // The 2800×1400 nebula: fine on a laptop, soft on the ultrawide.
-    assert!(suits((2800, 1400), &[(3024, 1964)]));
-    assert!(suits((8192, 5464), &[(5120, 1440), (3024, 1964)]));
-    assert!(!suits((1200, 800), &[(5120, 1440)]));
+    const MBP16: (u32, u32) = (3456, 2234);
+    const UW49: (u32, u32) = (5120, 1440);
+    // A big 3:2 photo fills a MacBook sharply, but filling a 32:9 screen
+    // would crop away more than half of it.
+    assert!(suits((8192, 5464), &[MBP16]));
+    assert!(!suits((8192, 5464), &[UW49]));
+    // A wide panorama is the reverse.
+    assert!(suits((7000, 2000), &[UW49]));
+    assert!(!suits((7000, 2000), &[MBP16]));
+    // Too small to fill without enlarging: soft, so never picked automatically.
+    assert!(!suits((2800, 1400), &[MBP16]));
+    // Every screen must pass.
+    assert!(!suits((8192, 5464), &[MBP16, UW49]));
 }
 
 #[test]

@@ -6,3 +6,16 @@ license.workspace = true
 publish = false
 
 [dependencies]
+display.workspace = true
+fast_image_resize.workspace = true
+image.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation.workspace = true
+objc2-core-graphics.workspace = true
+objc2-image-io.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

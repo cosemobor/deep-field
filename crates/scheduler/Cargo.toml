@@ -6,3 +6,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
+chrono.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+chrono-tz = "0.10"

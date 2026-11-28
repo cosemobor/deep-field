@@ -26,3 +26,22 @@ lint:
 # Run the CLI, e.g. `just run monitors`.
 run *ARGS:
     cargo run -q -p cli -- {{ARGS}}
+
+# Build a Tauri app as a universal (Apple Silicon + Intel), ad-hoc signed .app,
+# .dmg and signed updater tarball. Unsigned for Apple until a new Developer ID
+# exists. Run from a desktop Terminal: creating the DMG drives Finder.
+# Needs TAURI_SIGNING_PRIVATE_KEY (and _PASSWORD if the key has one).
+build-mac DIR="spikes/hello-tray/src-tauri":
+    @test -n "${TAURI_SIGNING_PRIVATE_KEY:-}" || { echo "TAURI_SIGNING_PRIVATE_KEY is not set"; exit 1; }
+    cd {{DIR}} && env -u CI cargo tauri build --target universal-apple-darwin
+
+# Check a built .app: both architectures present and a valid (ad-hoc) signature.
+verify-mac APP:
+    lipo -archs "{{APP}}/Contents/MacOS/"*
+    codesign --verify --deep --strict --verbose=2 "{{APP}}"
+    codesign -dv "{{APP}}" 2>&1 | grep -E "Signature|flags"
+
+# Write the updater manifest, e.g.
+# just latest-json 0.1.0 https://github.com/cosemobor/wallpapers/releases/download/v0.1.0/App.app.tar.gz path/to/App.app.tar.gz.sig > latest.json
+latest-json VERSION URL SIG NOTES="":
+    scripts/make-latest-json.sh "{{VERSION}}" "{{URL}}" "{{SIG}}" "{{NOTES}}"

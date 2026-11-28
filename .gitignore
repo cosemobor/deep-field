@@ -13,3 +13,6 @@ release.env
 
 # macOS
 .DS_Store
+
+# Spike test image (large; regenerate locally, see spikes/hello-tray/README.md)
+spikes/hello-tray/src-tauri/test.png

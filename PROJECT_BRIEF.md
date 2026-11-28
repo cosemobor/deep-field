@@ -40,7 +40,7 @@ Verified 2026-11-28.
 - **Files can be very large** (one was 208 MB).
   - Stream downloads to disk.
   - For huge JPEGs, decode at reduced resolution (DCT scaling at 1/2, 1/4 or 1/8). The result is still far sharper than any screen needs.
-  - Delete the original once its render is set and the next image has arrived. Size is fine; this is a desktop app on home networks.
+  - Keep the originals of the 3 most recent changes (other desktops may still show them) and delete older ones. Size is fine; this is a desktop app on home networks.
 - **Validation:** reject logos, placeholders, and images whose long side is under about 1000 px. If an image fails, fall back to the curated catalogue.
 
 ### 2. NASA Image and Video Library (catalogue, categories, browsing; no key)
@@ -70,7 +70,7 @@ Verified 2026-11-28.
 
 ### 4. Other sources
 
-- **EPIC** (`https://epic.gsfc.nasa.gov/api/natural`, no key) provides daily whole-Earth photos. They're square at about 2048×2048, so they're always shown fitted over a blurred background. Used for the "Today's Earth" category.
+- **EPIC** (`https://epic.gsfc.nasa.gov/api/natural`, no key) provides daily whole-Earth photos. They're square at about 2048×2048, so they're always shown with Fit. Used for the "Today's Earth" category.
 - **APOD** (`api.nasa.gov/planetary/apod`) **is broken at NASA's end.**
   - It returns HTTP 200 with NASA's logo as the "image" for every date tested, including 2024.
   - `apod.nasa.gov` now redirects to a generic page with no photo, so the HTML-scraping backup is dead.
@@ -81,18 +81,17 @@ Verified 2026-11-28.
 
 ## Rendering and monitors
 
-- **Render each wallpaper at the monitor's exact pixel size** (`frame × backingScaleFactor` on macOS).
-- **Fit modes:**
-  - **Auto** (default): Fill (crop) whenever that stays sharp (`u_fill ≤ 1.5`), whatever the aspect ratio; otherwise Fit over a blurred, darkened copy.
-  - Fill, Fit with a blurred background, Center, and crop position (top, centre, bottom, or 0.0–1.0).
-  - Never upscale more than 2×.
+- **Set the original file as-is and let the system scale it.** Don't crop, blur or re-encode copies of images. Use the monitor's pixel size (`frame × backingScaleFactor` on macOS) only to choose the fit and judge sharpness.
+- **Fit modes** (native macOS options):
+  - **Auto** (default): Fill (crop, centred) whenever that stays sharp (`u_fill ≤ 1.5`), whatever the aspect ratio; otherwise Fit.
+  - Fill, Fit (black bars) and Center.
+  - Span is the one exception: it needs a slice per monitor, so it renders files (see Span).
 - **Scoring:**
   - For source w×h on target W×H: `c = min(Ar, 1/Ar)` where `Ar = (w/h)/(W/H)`, `u_fill = max(W/w, H/h)` and `u_fit = min(W/w, H/h)`.
   - `S_fill = 100·r(u_fill)·(0.35 + 0.65c)` and `S_fit = 100·r(u_fit)·(0.5 + 0.5c)`.
   - Automatic picks need `max(S) ≥ 50` on every connected screen. The "Fits my screens" badge needs `S ≥ 70`.
   - The library browser detects the connected screens, marks images that fit them, and hides ones that would look soft by default (a toggle shows them).
-- **Quality:**
-  - Blur a 1/8-size copy for speed.
+- **Quality (span renders only):**
   - Work in f32 and add a seeded dither to avoid banding.
   - Convert ICC profiles to sRGB with `moxcms`.
   - Apply EXIF orientation.
@@ -109,7 +108,7 @@ Verified 2026-11-28.
 - **macOS:** call `NSWorkspace.setDesktopImageURL:forScreen:options:error:` via `objc2`, on the main thread.
   - **Monitors:** key them by `CGDisplayCreateUUIDFromDisplayID`.
   - **Read-back:** read the value back after setting it to confirm it applied, and retry if not. macOS Tahoe has reported bugs.
-  - **Filenames:** use a unique filename per render, `{hash}-{uuid}-{w}x{h}.png`. Never delete a file that's currently set.
+  - **Filenames:** originals are named by image id; span renders use `{hash}-{uuid}-{w}x{h}.png`. Never delete a file that's currently set.
   - **Spaces:** macOS only changes the Space each screen is currently showing, and there's no API for all Spaces. Tested on Tahoe: System Settings' "Show on all Spaces" does not change this.
     - Don't work around it (no re-applying on Space switches, never write to the wallpaper store plist). Tell the user instead: the app sets the desktop you're on, so switch to another desktop and set it there too if you want it everywhere.
 - **Windows:** call `IDesktopWallpaper` through the `windows` crate, on a dedicated COM thread.
@@ -139,7 +138,7 @@ Verified 2026-11-28.
   - Daily changes at local midnight; Hourly and Every 3h follow UTC.
   - Missed slots aren't replayed.
 - **Prefetch:**
-  - Keep the next 3 images downloaded and rendered.
+  - Keep the next 3 images downloaded.
   - Default cache cap is 2 GB.
   - Hourly mode shows a data-use note.
 - **Offline:** keep the current wallpaper and the last good credits. Never leave the desktop blank.
@@ -206,7 +205,7 @@ Escape `&` in titles and truncate long ones. Use a monochrome template icon on m
 ## Phases
 
 0. **Trial builds:** save source fixtures, set up the workspace skeleton, and build a hello-world tray app. Prove the unsigned release path: a browser download, the Open Anyway flow, and an update from 0.0.1 to 0.0.2.
-1. **Command-line core (macOS):** sources (Image of the Day default, catalogue fallback) with validation; rendering; setting the wallpaper with read-back; credits; tests.
+1. **Command-line core (macOS):** sources (Image of the Day default, catalogue fallback) with validation; setting the original with native fit; setting the wallpaper with read-back; credits; tests.
 2. **Monitors, spanning, scheduling:** all monitor and fit modes, per-screen quality checks for picks, update frequency, categories, prefetch, offline handling.
 3. **Menu-bar app:** Tauri tray app, re-apply on wake and display changes, a note that changes apply to the current desktop, settings, updater, launch at login. Public unsigned Mac release on X.
 4. **Library browser:** search, categories, "Fits my screens", previews, set per monitor.

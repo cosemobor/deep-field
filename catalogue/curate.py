@@ -546,6 +546,14 @@ def excluded_by(text: str) -> str | None:
 
 TARGETS = [(5120, 1440), (2560, 1440), (3024, 1964)]
 MIN_LONG_SIDE = 3000
+# The minimum screen every image must fill without enlarging: a 16-inch
+# MacBook Pro (3456×2234; the 14-inch is 3024×1964). Shape is judged per
+# screen by the app, so wide panoramas stay for ultrawide monitors.
+BASELINE = (3456, 2234)
+
+
+def big_enough(w: int, h: int) -> bool:
+    return max(BASELINE[0] / w, BASELINE[1] / h) <= 1.02
 MIN_SCORE = 60.0
 PER_CATEGORY = 30
 PAGES = 4
@@ -693,7 +701,7 @@ def propose(delay: float) -> dict[str, list[dict]]:
                     break
                 if item["nasa_id"] in taken:
                     continue
-                if max(item["width"], item["height"]) < MIN_LONG_SIDE or item["score"] < MIN_SCORE:
+                if not big_enough(item["width"], item["height"]) or item["score"] < MIN_SCORE:
                     continue
                 hit = excluded_by(item["filter_text"]) or title_excluded_by(item["title"])
                 if hit:

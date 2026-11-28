@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": 3,
+ "version": 4,
  "generated": "2026-11-28",
  "categories": [
   {
@@ -51,15 +51,6 @@
      "height": 3482,
      "rights": "nasa_public_domain",
      "bytes": 2079063
-    },
-    {
-     "nasa_id": "PIA15226",
-     "title": "Hubble Spies Spectacular Sombrero",
-     "credit": "NASA/STScI/AURA",
-     "width": 3000,
-     "height": 1681,
-     "rights": "nasa_public_domain",
-     "bytes": 432344
     },
     {
      "nasa_id": "PIA08787",
@@ -152,15 +143,6 @@
      "bytes": 1243620
     },
     {
-     "nasa_id": "PIA12865",
-     "title": "Maffei 1 and 2",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 3463,
-     "height": 1200,
-     "rights": "nasa_public_domain",
-     "bytes": 628961
-    },
-    {
      "nasa_id": "PIA23126",
      "title": "Cepheus C and Cepheus B Region by Spitzer (Two-Instrument)",
      "credit": "NASA/JPL-Caltech",
@@ -195,15 +177,6 @@
      "height": 3559,
      "rights": "nasa_public_domain",
      "bytes": 1949273
-    },
-    {
-     "nasa_id": "PIA23409",
-     "title": "SOFIA Reveals How the Swan Nebula Hatched",
-     "credit": "NASA/SOFIA/Lim, De Buizer, & Radomski et al.; ESA/Herschel; NASA/JPL-Caltech",
-     "width": 2608,
-     "height": 3022,
-     "rights": "third_party",
-     "bytes": 401721
     },
     {
      "nasa_id": "PIA13448",
@@ -302,15 +275,6 @@
      "bytes": 27727454
     },
     {
-     "nasa_id": "PIA03678",
-     "title": "The Mark of a Dying Star",
-     "credit": "NASA/JPL-Caltech/ESA",
-     "width": 3125,
-     "height": 3497,
-     "rights": "nasa_public_domain",
-     "bytes": 1170166
-    },
-    {
      "nasa_id": "PIA14415",
      "title": "A New View of the Tarantula Nebula",
      "credit": "X-ray: NASA/CXC/PSU/L.Townsley et al.; Optical: NASA/STScI; Infrared: NASA/JPL/PSU/L.Townsley et al.",
@@ -318,24 +282,6 @@
      "height": 2880,
      "rights": "third_party",
      "bytes": 1779562
-    },
-    {
-     "nasa_id": "PIA09579",
-     "title": "M81 Galaxy is Pretty in Pink",
-     "credit": "NASA/JPL-Caltech/ESA/Harvard-Smithsonian CfA",
-     "width": 3180,
-     "height": 2456,
-     "rights": "nasa_public_domain",
-     "bytes": 1065875
-    },
-    {
-     "nasa_id": "PIA15226",
-     "title": "Hubble Spies Spectacular Sombrero",
-     "credit": "NASA/STScI/AURA",
-     "width": 3000,
-     "height": 1681,
-     "rights": "nasa_public_domain",
-     "bytes": 432344
     },
     {
      "nasa_id": "PIA03096",
@@ -401,15 +347,6 @@
      "bytes": 3155492
     },
     {
-     "nasa_id": "hubble-catches-stellar-exodus-in-action_17644845341_o",
-     "title": "Hubble Catches Stellar Exodus in Action",
-     "credit": "NASA/GSFC",
-     "width": 3359,
-     "height": 3288,
-     "rights": "nasa_public_domain",
-     "bytes": 15566750
-    },
-    {
      "nasa_id": "PIA10392",
      "title": "NGC 6090 - a Pair of Spiral Galaxies",
      "credit": "NASA, ESA, the Hubble Heritage Team STScI/AURA-ESA/Hubble Collaboration, A. Evans University of Virginia, Charlottesville/NRAO/Stony Brook University, and G. Ostlin Stockholm University",
@@ -470,24 +407,6 @@
      "bytes": 9588622
     },
     {
-     "nasa_id": "PIA11017",
-     "title": "Aracar Volcano, Andes Mountains, Argentina near Chile Border",
-     "credit": "NASA/JPL/UCSD/JSC",
-     "width": 3060,
-     "height": 2036,
-     "rights": "nasa_public_domain",
-     "bytes": 1270114
-    },
-    {
-     "nasa_id": "PIA11021",
-     "title": "The Persian Gulf and the Delta of the Tigris and Euphrates Rivers, Kuwait, Iraq, and Iran",
-     "credit": "NASA/JPL/UCSD/JSC",
-     "width": 3060,
-     "height": 2036,
-     "rights": "nasa_public_domain",
-     "bytes": 1304384
-    },
-    {
      "nasa_id": "iss069e085276",
      "title": "Earth from the International Space Station",
      "credit": "NASA/JSC",
@@ -504,24 +423,6 @@
      "height": 2768,
      "rights": "nasa_public_domain",
      "bytes": 3119639
-    },
-    {
-     "nasa_id": "ED04-0056-101",
-     "title": "Glacier Grey view from Lago Grey (Grey Lake), photographed during NASA's AirSAR 2004 campaign in Chile",
-     "credit": "NASA/Jim Ross",
-     "width": 3000,
-     "height": 1982,
-     "rights": "nasa_public_domain",
-     "bytes": 2785674
-    },
-    {
-     "nasa_id": "ED04-0056-107",
-     "title": "Close-up view of Grey Glacier from Lago Grey (Grey Lake), taken during NASA's AirSAR 2004 campaign in Chile",
-     "credit": "NASA/Jim Ross",
-     "width": 3000,
-     "height": 1982,
-     "rights": "nasa_public_domain",
-     "bytes": 5186721
     },
     {
      "nasa_id": "iss071e082829",
@@ -596,15 +497,6 @@
      "bytes": 10876750
     },
     {
-     "nasa_id": "S100E5366",
-     "title": "Earth observation image of the Dead Sea taken during STS-100",
-     "credit": "NASA/JSC",
-     "width": 3040,
-     "height": 2064,
-     "rights": "nasa_public_domain",
-     "bytes": 1306069
-    },
-    {
      "nasa_id": "PIA03851",
      "title": "Manaus, Brazil",
      "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
@@ -632,15 +524,6 @@
      "bytes": 4782474
     },
     {
-     "nasa_id": "sts082-710-028",
-     "title": "Earth observations taken from shuttle orbiter Discovery during STS-82 mission",
-     "credit": "NASA/JSC",
-     "width": 3367,
-     "height": 3348,
-     "rights": "nasa_public_domain",
-     "bytes": 9992490
-    },
-    {
      "nasa_id": "sts081-711-009",
      "title": "Earth observations taken during STS-81 mission",
      "credit": "NASA/JSC",
@@ -666,15 +549,6 @@
      "height": 4124,
      "rights": "third_party",
      "bytes": 3207422
-    },
-    {
-     "nasa_id": "PIA13010",
-     "title": "Sheveluch Volcano, Kamchatka, Russia",
-     "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
-     "width": 2500,
-     "height": 3000,
-     "rights": "third_party",
-     "bytes": 1507330
     },
     {
      "nasa_id": "STS106-704-092",
@@ -710,42 +584,6 @@
    "name": "Planets & moons",
    "items": [
     {
-     "nasa_id": "PIA21773",
-     "title": "Jupiter's Great Red Spot (Enhanced Color)",
-     "credit": "NASA/JPL",
-     "width": 3800,
-     "height": 1600,
-     "rights": "nasa_public_domain",
-     "bytes": 4296039
-    },
-    {
-     "nasa_id": "PIA21395",
-     "title": "Jupiter's Great Red Spot Revealed",
-     "credit": "NASA/JPL",
-     "width": 3408,
-     "height": 1571,
-     "rights": "nasa_public_domain",
-     "bytes": 5549039
-    },
-    {
-     "nasa_id": "PIA25015",
-     "title": "Juno Captures Moon Shadow on Jupiter",
-     "credit": "Image data: NASA/JPL-Caltech/SwRI/MSSS Image processing by Thomas Thomopoulos © CC BY",
-     "width": 3298,
-     "height": 1856,
-     "rights": "third_party",
-     "bytes": 694488
-    },
-    {
-     "nasa_id": "PIA21345",
-     "title": "So Far from Home",
-     "credit": "NASA/JPL-Caltech/Space Science Institute",
-     "width": 3545,
-     "height": 1834,
-     "rights": "nasa_public_domain",
-     "bytes": 1548258
-    },
-    {
      "nasa_id": "PIA21780",
      "title": "Juno's Eighth Close Approach to Jupiter",
      "credit": "Enhanced Image by Gerald Eichstadt and Sean Doran (CC BY-NC-SA) based on images provided Courtesy of NASA/JPL-Caltech/SwRI/MSSS",
@@ -753,24 +591,6 @@
      "height": 5000,
      "rights": "third_party",
      "bytes": 2113153
-    },
-    {
-     "nasa_id": "PIA19966",
-     "title": "Charon and Pluto: Strikingly Different Worlds",
-     "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute",
-     "width": 3000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 623171
-    },
-    {
-     "nasa_id": "PIA00340",
-     "title": "Montage of Neptune and Triton",
-     "credit": "NASA/JPL/USGS",
-     "width": 3000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 1247803
     },
     {
      "nasa_id": "PIA16827",
@@ -789,15 +609,6 @@
      "height": 3500,
      "rights": "nasa_public_domain",
      "bytes": 2064950
-    },
-    {
-     "nasa_id": "PIA06254",
-     "title": "Zooming In On Enceladus Mosaic",
-     "credit": "NASA/JPL/Space Science Institute",
-     "width": 3237,
-     "height": 3812,
-     "rights": "nasa_public_domain",
-     "bytes": 1277557
     },
     {
      "nasa_id": "PIA07746",
@@ -833,24 +644,6 @@
      "bytes": 5310873
     },
     {
-     "nasa_id": "PIA02696",
-     "title": "Payson Panorama by Opportunity",
-     "credit": "NASA/JPL-Caltech/USGS/Cornell University",
-     "width": 5295,
-     "height": 1950,
-     "rights": "nasa_public_domain",
-     "bytes": 859526
-    },
-    {
-     "nasa_id": "PIA08807",
-     "title": "Layers of Cabo Frio in Victoria Crater",
-     "credit": "NASA/JPL/Cornell",
-     "width": 3639,
-     "height": 1042,
-     "rights": "nasa_public_domain",
-     "bytes": 412158
-    },
-    {
      "nasa_id": "PIA10213",
      "title": "D-Star Panorama by Opportunity",
      "credit": "NASA/JPL-Caltech/Cornell University",
@@ -860,15 +653,6 @@
      "bytes": 2238733
     },
     {
-     "nasa_id": "PIA24422",
-     "title": "Perseverance Navcams 360-Degree Panorama",
-     "credit": "NASA/JPL-Caltech",
-     "width": 4646,
-     "height": 1371,
-     "rights": "nasa_public_domain",
-     "bytes": 638684
-    },
-    {
      "nasa_id": "PIA24622",
      "title": "Curiosity Spots Clouds Over Mont Mercou",
      "credit": "NASA/JPL-Caltech/MSSS",
@@ -876,15 +660,6 @@
      "height": 3000,
      "rights": "nasa_public_domain",
      "bytes": 1303520
-    },
-    {
-     "nasa_id": "PIA21256",
-     "title": "Color Variations on Mount Sharp, Mars White Balanced",
-     "credit": "NASA/JPL-Caltech/MSSS",
-     "width": 3480,
-     "height": 1252,
-     "rights": "nasa_public_domain",
-     "bytes": 637237
     },
     {
      "nasa_id": "PIA18608",
@@ -903,24 +678,6 @@
      "height": 11428,
      "rights": "nasa_public_domain",
      "bytes": 14930020
-    },
-    {
-     "nasa_id": "PIA21718",
-     "title": "'Ireson Hill' on Mount Sharp, Mars",
-     "credit": "NASA/JPL-Caltech/MSSS",
-     "width": 6720,
-     "height": 1795,
-     "rights": "nasa_public_domain",
-     "bytes": 1461492
-    },
-    {
-     "nasa_id": "PIA20281",
-     "title": "Slip Face on Downwind Side of Namib Sand Dune on Mars",
-     "credit": "NASA/JPL-Caltech",
-     "width": 4937,
-     "height": 1190,
-     "rights": "nasa_public_domain",
-     "bytes": 518046
     },
     {
      "nasa_id": "PIA00422",
@@ -975,15 +732,6 @@
      "height": 4400,
      "rights": "nasa_public_domain",
      "bytes": 1521028
-    },
-    {
-     "nasa_id": "PIA22240",
-     "title": "Splitting Slope Streaks",
-     "credit": "NASA/JPL-Caltech/Univ. of Arizona",
-     "width": 3199,
-     "height": 2452,
-     "rights": "nasa_public_domain",
-     "bytes": 20830312
     },
     {
      "nasa_id": "PIA25212",
@@ -1109,15 +857,6 @@
      "bytes": 1473536
     },
     {
-     "nasa_id": "as17-152-23272",
-     "title": "Apollo 17, Earthrise over Moon",
-     "credit": "NASA/JSC",
-     "width": 3000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 1512845
-    },
-    {
      "nasa_id": "sts070-701-070",
      "title": "Moon set over earth limb",
      "credit": "NASA/JSC",
@@ -1125,24 +864,6 @@
      "height": 4118,
      "rights": "nasa_public_domain",
      "bytes": 1262491
-    },
-    {
-     "nasa_id": "as08-14-2505",
-     "title": "Apollo 8 Mission image,Moon",
-     "credit": "NASA/JSC",
-     "width": 3000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 1419720
-    },
-    {
-     "nasa_id": "as17-152-23311",
-     "title": "Full disc of moon photographed by Apollo 17 crewmen during transearth coast",
-     "credit": "NASA/JSC",
-     "width": 3016,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 2304946
     },
     {
      "nasa_id": "NHQ201712030001",
@@ -1170,15 +891,6 @@
      "height": 3712,
      "rights": "nasa_public_domain",
      "bytes": 1897226
-    },
-    {
-     "nasa_id": "PIA00130",
-     "title": "Moon - North Pole Mosaic",
-     "credit": "NASA/JPL",
-     "width": 3296,
-     "height": 3809,
-     "rights": "nasa_public_domain",
-     "bytes": 800986
     },
     {
      "nasa_id": "art002e012702",
@@ -1232,15 +944,6 @@
      "bytes": 3594901
     },
     {
-     "nasa_id": "NHQ201708210104",
-     "title": "2017 Total Solar Eclipse",
-     "credit": "(NASA/Aubrey Gemignani)",
-     "width": 3139,
-     "height": 2432,
-     "rights": "third_party",
-     "bytes": 6710214
-    },
-    {
      "nasa_id": "art002e016318",
      "title": "Orion and the Eclipse",
      "credit": "NASA",
@@ -1259,15 +962,6 @@
      "bytes": 657266
     },
     {
-     "nasa_id": "NHQ202106250004",
-     "title": "ISS Solar Transit",
-     "credit": "NASA/Joel Kowsky",
-     "width": 3078,
-     "height": 1425,
-     "rights": "nasa_public_domain",
-     "bytes": 4852118
-    },
-    {
      "nasa_id": "NHQ202106250002",
      "title": "ISS Solar Transit",
      "credit": "NASA/Joel Kowsky",
@@ -1275,15 +969,6 @@
      "height": 3484,
      "rights": "nasa_public_domain",
      "bytes": 13045049
-    },
-    {
-     "nasa_id": "iss031e089012",
-     "title": "Solar Observations taken during the Transit of Venus (Between Second and Third Contacts)",
-     "credit": "NASA/JSC",
-     "width": 3216,
-     "height": 2136,
-     "rights": "nasa_public_domain",
-     "bytes": 619094
     },
     {
      "nasa_id": "NHQ202106100006",
@@ -1353,15 +1038,6 @@
      "height": 2832,
      "rights": "nasa_public_domain",
      "bytes": 3818821
-    },
-    {
-     "nasa_id": "sts097-355-011",
-     "title": "Earth observations of city lights in the Alps taken during STS-97",
-     "credit": "NASA/JSC",
-     "width": 3000,
-     "height": 1971,
-     "rights": "nasa_public_domain",
-     "bytes": 1778429
     },
     {
      "nasa_id": "iss073e0982696",

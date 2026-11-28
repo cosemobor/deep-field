@@ -1,0 +1,15 @@
+# Build output
+target/
+node_modules/
+dist/
+
+# Secrets: never commit these
+*.key
+*.key.pub
+*.p8
+release.env
+.env
+.env.*
+
+# macOS
+.DS_Store

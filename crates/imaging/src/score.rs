@@ -83,14 +83,15 @@ pub struct FitDecision {
 /// Maximum upscale the renderer will apply.
 pub const MAX_UPSCALE: f64 = 2.0;
 
-/// Resolve the fit for a source on a target. Auto chooses Fill only when the
-/// image is already wide enough (`c ≥ 0.6`) and barely needs upscaling
-/// (`u_fill ≤ 1.5`); otherwise Fit over a blurred background. A user choice
-/// always wins, with a warning if it would upscale beyond 2×.
+/// Resolve the fit for a source on a target. Auto fills the screen (cropping
+/// the image) whenever that stays sharp (`u_fill ≤ 1.5`), whatever the aspect
+/// ratio; only images too small to crop fall back to Fit over a blurred
+/// background. A user choice always wins, with a warning if it would upscale
+/// beyond 2×.
 pub fn choose_fit(src: (u32, u32), target: (u32, u32), mode: FitMode) -> FitDecision {
     let s = score(src, target);
     let fit = match mode {
-        FitMode::Auto if s.c >= 0.6 && s.u_fill <= 1.5 => Fit::Fill,
+        FitMode::Auto if s.u_fill <= 1.5 => Fit::Fill,
         FitMode::Auto | FitMode::FitBlur => Fit::FitBlur,
         FitMode::Fill => Fit::Fill,
         FitMode::Center => Fit::Center,
@@ -150,14 +151,16 @@ mod tests {
     }
 
     #[test]
-    fn uhd_16x9_uses_fit_blur_scoring_about_75() {
+    fn uhd_16x9_fills_and_scores_fit_about_75() {
         let s = score((3840, 2160), UW);
         assert!((s.c - 0.5).abs() < 0.01);
         assert!((s.fit - 75.0).abs() < 0.5);
-        assert_eq!(
-            choose_fit((3840, 2160), UW, FitMode::Auto).fit,
-            Fit::FitBlur
-        );
+        assert_eq!(choose_fit((3840, 2160), UW, FitMode::Auto).fit, Fit::Fill);
+    }
+
+    #[test]
+    fn large_3x2_photo_fills_ultrawide() {
+        assert_eq!(choose_fit((8192, 5464), UW, FitMode::Auto).fit, Fit::Fill);
     }
 
     #[test]

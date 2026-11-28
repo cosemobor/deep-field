@@ -430,6 +430,15 @@ fn apply(
         }
         store.prune_originals(&keep)?;
         let _ = std::fs::remove_dir_all(store.renders_dir());
+        // macOS keeps a screen-sized copy of every wallpaper forever; clear old ones.
+        let pruned = wallpaper::system_cache::prune_default();
+        if pruned.files > 0 {
+            tracing::info!(
+                "cleared {} old macOS wallpaper copies ({} MB)",
+                pruned.files,
+                pruned.bytes / 1_000_000
+            );
+        }
     }
     print_credit(&cand.credit);
     Ok(())

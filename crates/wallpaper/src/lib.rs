@@ -45,6 +45,8 @@ pub trait WallpaperSetter {
     fn current(&self, monitor: &MonitorId) -> Result<Option<PathBuf>, WallpaperError>;
 }
 
+pub mod system_cache;
+
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]

@@ -1,0 +1,326 @@
+//! Reading images from disk at the size we actually need.
+//!
+//! On macOS this uses ImageIO, which can decode a 200 MB original straight to a
+//! smaller size without holding the full-resolution pixels, applies EXIF
+//! orientation, and converts any colour profile to sRGB. Elsewhere it falls
+//! back to the `image` crate with explicit size limits.
+
+use std::path::Path;
+
+use image::RgbImage;
+
+use crate::ImagingError;
+
+/// Largest source we will attempt (in megapixels, after orientation).
+pub const MAX_SOURCE_MEGAPIXELS: u64 = 1_000;
+
+/// Pixel dimensions as displayed (orientation applied).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dimensions {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Dimensions {
+    pub fn long_side(&self) -> u32 {
+        self.width.max(self.height)
+    }
+    pub fn tuple(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+}
+
+/// Read only the header: displayed dimensions, without decoding pixels.
+pub fn probe(path: &Path) -> Result<Dimensions, ImagingError> {
+    #[cfg(target_os = "macos")]
+    {
+        mac::probe(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        portable::probe(path)
+    }
+}
+
+/// Decode to 8-bit sRGB with the long side at most `max_long_side` pixels
+/// (never upscaled here; the renderer handles upscaling).
+pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, ImagingError> {
+    let dims = probe(path)?;
+    if u64::from(dims.width) * u64::from(dims.height) > MAX_SOURCE_MEGAPIXELS * 1_000_000 {
+        return Err(ImagingError::TooLarge(dims.width, dims.height));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        mac::decode_scaled(path, max_long_side)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        portable::decode_scaled(path, max_long_side)
+    }
+}
+
+/// How large to decode a source so every target can be rendered sharply:
+/// the largest scale any target needs (capped at the original size), with a
+/// 25% margin for resampling quality.
+pub fn decode_long_side_for(src: Dimensions, targets: &[(u32, u32)]) -> u32 {
+    let (w, h) = (f64::from(src.width.max(1)), f64::from(src.height.max(1)));
+    let needed = targets
+        .iter()
+        .map(|&(tw, th)| (f64::from(tw) / w).max(f64::from(th) / h))
+        .fold(0.0_f64, f64::max);
+    let scale = (needed * 1.25).min(1.0);
+    ((f64::from(src.long_side()) * scale).ceil() as u32).max(1)
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::ffi::c_void;
+    use std::path::Path;
+
+    use image::RgbImage;
+    use objc2_core_foundation::{
+        CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType, CFURL, CGPoint, CGRect,
+        CGSize,
+    };
+    use objc2_core_graphics::{
+        CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+        kCGColorSpaceSRGB,
+    };
+    use objc2_image_io::{
+        CGImageSource, kCGImagePropertyOrientation, kCGImagePropertyPixelHeight,
+        kCGImagePropertyPixelWidth, kCGImageSourceCreateThumbnailFromImageAlways,
+        kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceShouldCache,
+        kCGImageSourceThumbnailMaxPixelSize,
+    };
+
+    use super::Dimensions;
+    use crate::ImagingError;
+
+    fn source(path: &Path) -> Result<CFRetained<CGImageSource>, ImagingError> {
+        let url = CFURL::from_file_path(path)
+            .ok_or_else(|| ImagingError::Decode(format!("bad path {}", path.display())))?;
+        // SAFETY: valid CFURL; no options.
+        unsafe { CGImageSource::with_url(&url, None) }
+            .ok_or_else(|| ImagingError::Decode(format!("cannot open {}", path.display())))
+    }
+
+    fn number(dict: &CFDictionary, key: &CFString) -> Option<i64> {
+        // SAFETY: the properties dictionary maps CFString keys to CF objects.
+        let dict: &CFDictionary<CFString, CFType> = unsafe { dict.cast_unchecked() };
+        dict.get(key)?.downcast::<CFNumber>().ok()?.as_i64()
+    }
+
+    pub fn probe(path: &Path) -> Result<Dimensions, ImagingError> {
+        let src = source(path)?;
+        // SAFETY: index 0 exists for any decodable image; checked by None.
+        let props = unsafe { src.properties_at_index(0, None) }
+            .ok_or_else(|| ImagingError::Decode(format!("no image in {}", path.display())))?;
+        // SAFETY: static CFString keys provided by ImageIO.
+        let (w, h, orient) = unsafe {
+            (
+                number(&props, kCGImagePropertyPixelWidth),
+                number(&props, kCGImagePropertyPixelHeight),
+                number(&props, kCGImagePropertyOrientation).unwrap_or(1),
+            )
+        };
+        let (w, h) = match (w, h) {
+            (Some(w), Some(h)) if w > 0 && h > 0 => (w as u32, h as u32),
+            _ => {
+                return Err(ImagingError::Decode(format!(
+                    "no dimensions in {}",
+                    path.display()
+                )));
+            }
+        };
+        // EXIF orientations 5–8 rotate by 90°, swapping width and height.
+        Ok(if (5..=8).contains(&orient) {
+            Dimensions {
+                width: h,
+                height: w,
+            }
+        } else {
+            Dimensions {
+                width: w,
+                height: h,
+            }
+        })
+    }
+
+    pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, ImagingError> {
+        let src = source(path)?;
+        // SAFETY: static CFString keys; values are CF objects of the documented types.
+        let opts = unsafe {
+            let size = CFNumber::new_i64(i64::from(max_long_side.max(1)));
+            let yes = CFBoolean::new(true);
+            let no = CFBoolean::new(false);
+            CFDictionary::<CFString, CFType>::from_slices(
+                &[
+                    kCGImageSourceCreateThumbnailFromImageAlways,
+                    kCGImageSourceCreateThumbnailWithTransform,
+                    kCGImageSourceThumbnailMaxPixelSize,
+                    kCGImageSourceShouldCache,
+                ],
+                &[yes.as_ref(), yes.as_ref(), size.as_ref(), no.as_ref()],
+            )
+        };
+        // SAFETY: valid source and options dictionary.
+        let cg = unsafe { src.thumbnail_at_index(0, Some(opts.as_opaque())) }.ok_or_else(|| {
+            ImagingError::Decode(format!("ImageIO could not decode {}", path.display()))
+        })?;
+        to_srgb_rgb8(&cg)
+    }
+
+    /// Draw a CGImage into an sRGB 8-bit RGBX bitmap (colour-managed by
+    /// CoreGraphics) and drop the padding byte.
+    fn to_srgb_rgb8(cg: &CGImage) -> Result<RgbImage, ImagingError> {
+        let w = CGImage::width(Some(cg));
+        let h = CGImage::height(Some(cg));
+        if w == 0 || h == 0 {
+            return Err(ImagingError::Decode("empty image".into()));
+        }
+        let mut rgbx = vec![0u8; w * h * 4];
+        // SAFETY: static colour space name.
+        let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))
+            .ok_or_else(|| ImagingError::Decode("no sRGB colour space".into()))?;
+        // SAFETY: buffer is w*h*4 bytes, row stride w*4, 8 bits per component,
+        // RGBX (no alpha) layout; the context does not outlive the buffer.
+        let ctx = unsafe {
+            CGBitmapContextCreate(
+                rgbx.as_mut_ptr().cast::<c_void>(),
+                w,
+                h,
+                8,
+                w * 4,
+                Some(&space),
+                CGImageAlphaInfo::NoneSkipLast.0,
+            )
+        }
+        .ok_or_else(|| ImagingError::Decode("cannot create bitmap context".into()))?;
+        let rect = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(w as f64, h as f64));
+        CGContext::draw_image(Some(&ctx), rect, Some(cg));
+        drop(ctx);
+
+        let mut rgb = Vec::with_capacity(w * h * 3);
+        for px in rgbx.as_chunks::<4>().0 {
+            rgb.extend_from_slice(&px[..3]);
+        }
+        RgbImage::from_raw(w as u32, h as u32, rgb)
+            .ok_or_else(|| ImagingError::Decode("buffer size mismatch".into()))
+    }
+}
+
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+mod portable {
+    use std::path::Path;
+
+    use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage};
+
+    use super::Dimensions;
+    use crate::ImagingError;
+
+    fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::File>>, ImagingError> {
+        let mut r = ImageReader::open(path)
+            .map_err(|e| ImagingError::Decode(e.to_string()))?
+            .with_guessed_format()
+            .map_err(|e| ImagingError::Decode(e.to_string()))?;
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(40_000);
+        limits.max_image_height = Some(40_000);
+        limits.max_alloc = Some(2 * 1024 * 1024 * 1024);
+        r.limits(limits);
+        Ok(r)
+    }
+
+    pub fn probe(path: &Path) -> Result<Dimensions, ImagingError> {
+        let mut dec = reader(path)?
+            .into_decoder()
+            .map_err(|e| ImagingError::Decode(e.to_string()))?;
+        let (w, h) = dec.dimensions();
+        let rotated = matches!(
+            dec.orientation()
+                .unwrap_or(image::metadata::Orientation::NoTransforms),
+            image::metadata::Orientation::Rotate90
+                | image::metadata::Orientation::Rotate270
+                | image::metadata::Orientation::Rotate90FlipH
+                | image::metadata::Orientation::Rotate270FlipH
+        );
+        Ok(if rotated {
+            Dimensions {
+                width: h,
+                height: w,
+            }
+        } else {
+            Dimensions {
+                width: w,
+                height: h,
+            }
+        })
+    }
+
+    pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, ImagingError> {
+        let mut dec = reader(path)?
+            .into_decoder()
+            .map_err(|e| ImagingError::Decode(e.to_string()))?;
+        let orientation = dec
+            .orientation()
+            .unwrap_or(image::metadata::Orientation::NoTransforms);
+        let mut img =
+            DynamicImage::from_decoder(dec).map_err(|e| ImagingError::Decode(e.to_string()))?;
+        img.apply_orientation(orientation);
+        let img = img.into_rgb8();
+        let long = img.width().max(img.height());
+        if long <= max_long_side {
+            return Ok(img);
+        }
+        let scale = f64::from(max_long_side) / f64::from(long);
+        let (w, h) = (
+            ((f64::from(img.width()) * scale).round() as u32).max(1),
+            ((f64::from(img.height()) * scale).round() as u32).max(1),
+        );
+        crate::render::resize_region(
+            &img,
+            crate::geometry::RectF::new(0.0, 0.0, f64::from(img.width()), f64::from(img.height())),
+            (w, h),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_size_follows_the_most_demanding_target() {
+        let src = Dimensions {
+            width: 20_000,
+            height: 10_000,
+        };
+        // Fill on 5120x1440 needs scale 0.256 → ×1.25 margin = 0.32 → 6400 px long side.
+        assert_eq!(decode_long_side_for(src, &[(5120, 1440)]), 6400);
+        // Small sources are never upscaled at decode time.
+        let small = Dimensions {
+            width: 2000,
+            height: 1333,
+        };
+        assert_eq!(decode_long_side_for(small, &[(5120, 1440)]), 2000);
+    }
+
+    #[test]
+    fn probe_and_decode_a_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.png");
+        let img = RgbImage::from_fn(400, 200, |x, _| image::Rgb([(x % 256) as u8, 40, 200]));
+        img.save(&path).unwrap();
+        assert_eq!(
+            probe(&path).unwrap(),
+            Dimensions {
+                width: 400,
+                height: 200
+            }
+        );
+        let d = decode_scaled(&path, 100).unwrap();
+        assert_eq!((d.width(), d.height()), (100, 50));
+        let full = decode_scaled(&path, 10_000).unwrap();
+        assert_eq!((full.width(), full.height()), (400, 200));
+    }
+}

@@ -1,0 +1,22 @@
+# Build output
+target/
+node_modules/
+dist/
+
+# Secrets: never commit these
+*.key
+*.key.pub
+*.p8
+release.env
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Spike test image (large; regenerate locally, see spikes/hello-tray/README.md)
+spikes/hello-tray/src-tauri/test.png
+
+# Curation working files (regenerate with `just curate`)
+catalogue/proposed.json
+catalogue/review.html

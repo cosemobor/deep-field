@@ -1,0 +1,464 @@
+//! Everything kept on disk: settings, credits, history, downloaded originals,
+//! rendered wallpapers and the cached catalogue.
+//!
+//! Layout (macOS): `~/Library/Application Support/io.github.cosemobor.nasa-wallpapers/`
+//! ```text
+//! settings.toml      user settings
+//! catalogue.json     last fetched catalogue
+//! history.jsonl      one line per applied wallpaper
+//! credits/<id>.json  credit records
+//! originals/         downloaded sources (deleted once replaced)
+//! renders/           rendered PNGs, unique per content (macOS caches by path)
+//! ```
+//! Set `NASA_WALLPAPERS_HOME` to use a different directory (tests, dev).
+//! All writes are atomic (temp file + rename).
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use chrono::{DateTime, Utc};
+use imaging::FitMode;
+use scheduler::Frequency;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use sources::Credit;
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("no home directory found")]
+    NoHome,
+    #[error("I/O error at {path}: {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("could not read {path}: {msg}")]
+    Format { path: PathBuf, msg: String },
+}
+
+fn io(path: &Path) -> impl FnOnce(std::io::Error) -> StoreError + '_ {
+    move |source| StoreError::Io {
+        path: path.to_owned(),
+        source,
+    }
+}
+
+/// Which source the daily wallpaper comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DailySource {
+    /// NASA Image of the Day, falling back to the catalogue.
+    #[default]
+    ImageOfTheDay,
+    /// The curated catalogue only.
+    Catalogue,
+    /// APOD (currently broken upstream), falling back as above.
+    Apod,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub schema: u32,
+    pub frequency: Frequency,
+    pub daily_source: DailySource,
+    /// Empty means all categories.
+    pub categories: Vec<String>,
+    pub fit: FitMode,
+    /// 0.0 = top/left, 0.5 = centre, 1.0 = bottom/right.
+    pub crop_position: f64,
+    pub cache_limit_mb: u64,
+    /// Optional personal api.nasa.gov key (only APOD needs one).
+    pub apod_api_key: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            schema: 1,
+            frequency: Frequency::Daily,
+            daily_source: DailySource::ImageOfTheDay,
+            categories: Vec::new(),
+            fit: FitMode::Auto,
+            crop_position: 0.5,
+            cache_limit_mb: 2000,
+            apod_api_key: None,
+        }
+    }
+}
+
+/// One applied wallpaper, as recorded in `history.jsonl`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    pub applied_at: DateTime<Utc>,
+    pub slot: Option<String>,
+    pub image_id: String,
+    pub renders: Vec<AppliedRender>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppliedRender {
+    pub monitor: String,
+    pub path: PathBuf,
+}
+
+#[derive(Debug, Clone)]
+pub struct Store {
+    root: PathBuf,
+}
+
+impl Store {
+    /// The standard location (or `NASA_WALLPAPERS_HOME`).
+    pub fn open_default() -> Result<Self, StoreError> {
+        if let Some(home) = std::env::var_os("NASA_WALLPAPERS_HOME") {
+            return Self::open(PathBuf::from(home));
+        }
+        let dirs = directories::ProjectDirs::from("io.github", "cosemobor", "nasa-wallpapers")
+            .ok_or(StoreError::NoHome)?;
+        Self::open(dirs.data_dir().to_owned())
+    }
+
+    pub fn open(root: PathBuf) -> Result<Self, StoreError> {
+        for sub in ["credits", "originals"] {
+            let p = root.join(sub);
+            fs::create_dir_all(&p).map_err(io(&p))?;
+        }
+        Ok(Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+    pub fn originals_dir(&self) -> PathBuf {
+        self.root.join("originals")
+    }
+    pub fn renders_dir(&self) -> PathBuf {
+        self.root.join("renders")
+    }
+    pub fn catalogue_path(&self) -> PathBuf {
+        self.root.join("catalogue.json")
+    }
+
+    // ---- settings ----
+
+    pub fn settings(&self) -> Result<Settings, StoreError> {
+        let p = self.root.join("settings.toml");
+        match fs::read_to_string(&p) {
+            Ok(s) => toml::from_str(&s).map_err(|e| StoreError::Format {
+                path: p,
+                msg: e.to_string(),
+            }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+            Err(e) => Err(StoreError::Io { path: p, source: e }),
+        }
+    }
+
+    pub fn save_settings(&self, s: &Settings) -> Result<(), StoreError> {
+        let p = self.root.join("settings.toml");
+        let text = toml::to_string_pretty(s).map_err(|e| StoreError::Format {
+            path: p.clone(),
+            msg: e.to_string(),
+        })?;
+        write_atomic(&p, text.as_bytes())
+    }
+
+    // ---- credits ----
+
+    pub fn save_credit(&self, image_id: &str, credit: &Credit) -> Result<(), StoreError> {
+        let p = self.credit_path(image_id);
+        let json = serde_json::to_vec_pretty(credit).expect("credit serialises");
+        write_atomic(&p, &json)
+    }
+
+    pub fn credit(&self, image_id: &str) -> Result<Option<Credit>, StoreError> {
+        let p = self.credit_path(image_id);
+        match fs::read(&p) {
+            Ok(b) => serde_json::from_slice(&b)
+                .map(Some)
+                .map_err(|e| StoreError::Format {
+                    path: p,
+                    msg: e.to_string(),
+                }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(StoreError::Io { path: p, source: e }),
+        }
+    }
+
+    fn credit_path(&self, image_id: &str) -> PathBuf {
+        self.root
+            .join("credits")
+            .join(format!("{}.json", safe_name(image_id)))
+    }
+
+    // ---- history ----
+
+    pub fn append_history(&self, entry: &HistoryEntry) -> Result<(), StoreError> {
+        let p = self.root.join("history.jsonl");
+        let mut f = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&p)
+            .map_err(io(&p))?;
+        let mut line = serde_json::to_vec(entry).expect("history serialises");
+        line.push(b'\n');
+        f.write_all(&line).map_err(io(&p))
+    }
+
+    /// Most recent entries last. Corrupt lines are skipped.
+    pub fn history(&self) -> Result<Vec<HistoryEntry>, StoreError> {
+        let p = self.root.join("history.jsonl");
+        match fs::read_to_string(&p) {
+            Ok(s) => Ok(s
+                .lines()
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(StoreError::Io { path: p, source: e }),
+        }
+    }
+
+    pub fn last_applied(&self) -> Result<Option<HistoryEntry>, StoreError> {
+        Ok(self.history()?.pop())
+    }
+
+    // ---- originals ----
+
+    /// Where to store the original for an image, keeping the URL's extension.
+    pub fn original_path(&self, image_id: &str, url_path: &str) -> PathBuf {
+        let ext = Path::new(url_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| e.len() <= 5)
+            .unwrap_or("img")
+            .to_ascii_lowercase();
+        self.originals_dir()
+            .join(format!("{}.{ext}", safe_name(image_id)))
+    }
+
+    /// Delete every original except those in `keep` (the current image, so it
+    /// can be re-rendered when monitors change). Returns bytes freed.
+    pub fn prune_originals(&self, keep: &[PathBuf]) -> Result<u64, StoreError> {
+        let mut freed = 0;
+        for entry in read_dir(&self.originals_dir())? {
+            if !keep.iter().any(|k| k == &entry.0) {
+                freed += entry.1;
+                let _ = fs::remove_file(&entry.0);
+            }
+        }
+        Ok(freed)
+    }
+
+    // ---- renders ----
+
+    /// Write a rendered PNG under a content-unique name and return its path.
+    /// Only for modes the system can't do itself (span); single images are set
+    /// from the original file.
+    /// macOS caches wallpapers by path, so new content must never reuse a name.
+    pub fn save_render(
+        &self,
+        monitor: &str,
+        size: (u32, u32),
+        png: &[u8],
+    ) -> Result<PathBuf, StoreError> {
+        let dir = self.renders_dir();
+        fs::create_dir_all(&dir).map_err(io(&dir))?;
+        let hash = Sha256::digest(png);
+        let hex: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
+        let p = self.renders_dir().join(format!(
+            "{hex}-{}-{}x{}.png",
+            safe_name(monitor).chars().take(12).collect::<String>(),
+            size.0,
+            size.1
+        ));
+        if !p.exists() {
+            write_atomic(&p, png)?;
+        }
+        Ok(p)
+    }
+
+    /// Delete old renders. Never deletes anything in `in_use` (what each screen
+    /// currently shows) and always keeps the newest `keep_newest`; otherwise
+    /// deletes renders older than `min_age`. Returns the number deleted.
+    pub fn prune_renders(
+        &self,
+        in_use: &[PathBuf],
+        keep_newest: usize,
+        min_age: Duration,
+    ) -> Result<usize, StoreError> {
+        let mut files: Vec<(PathBuf, SystemTime)> = fs::read_dir(self.renders_dir())
+            .map_err(io(&self.renders_dir()))?
+            .filter_map(Result::ok)
+            .filter(|e| e.path().extension().is_some_and(|x| x == "png"))
+            .filter_map(|e| Some((e.path(), e.metadata().ok()?.modified().ok()?)))
+            .collect();
+        files.sort_by_key(|f| std::cmp::Reverse(f.1));
+        let now = SystemTime::now();
+        let mut deleted = 0;
+        for (i, (path, modified)) in files.iter().enumerate() {
+            let protected = i < keep_newest || in_use.iter().any(|u| same_file(u, path));
+            let old = now.duration_since(*modified).unwrap_or_default() >= min_age;
+            if !protected && old && fs::remove_file(path).is_ok() {
+                deleted += 1;
+            }
+        }
+        Ok(deleted)
+    }
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || (a.canonicalize().ok().is_some() && a.canonicalize().ok() == b.canonicalize().ok())
+}
+
+fn read_dir(dir: &Path) -> Result<Vec<(PathBuf, u64)>, StoreError> {
+    Ok(fs::read_dir(dir)
+        .map_err(io(dir))?
+        .filter_map(Result::ok)
+        .filter_map(|e| Some((e.path(), e.metadata().ok()?.len())))
+        .filter(|(p, _)| p.is_file())
+        .collect())
+}
+
+/// Make an id safe as a file name.
+pub fn safe_name(id: &str) -> String {
+    let s: String = id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    s.trim_matches('.').chars().take(120).collect()
+}
+
+/// Write via a temp file in the same directory, then rename.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    let tmp = path.with_extension(format!(
+        "{}.tmp",
+        path.extension().and_then(|e| e.to_str()).unwrap_or("")
+    ));
+    fs::write(&tmp, bytes).map_err(io(&tmp))?;
+    fs::rename(&tmp, path).map_err(io(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sources::{Rights, SourceKind};
+
+    fn store() -> (tempfile::TempDir, Store) {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(dir.path().to_owned()).unwrap();
+        (dir, s)
+    }
+
+    fn credit() -> Credit {
+        Credit {
+            title: "Eye of the Sahara".into(),
+            credit: "NASA".into(),
+            rights: Rights::NasaPublicDomain,
+            source: SourceKind::ImageOfTheDay,
+            source_url: url::Url::parse("https://www.nasa.gov/image-detail/x/").unwrap(),
+            date: None,
+            description: None,
+        }
+    }
+
+    #[test]
+    fn settings_default_and_round_trip() {
+        let (_d, s) = store();
+        assert_eq!(s.settings().unwrap(), Settings::default());
+        let set = Settings {
+            frequency: Frequency::Hourly,
+            categories: vec!["webb".into()],
+            ..Default::default()
+        };
+        s.save_settings(&set).unwrap();
+        assert_eq!(s.settings().unwrap(), set);
+    }
+
+    #[test]
+    fn credits_round_trip_with_unsafe_ids() {
+        let (_d, s) = store();
+        s.save_credit("iotd:eye/of../sahara", &credit()).unwrap();
+        assert_eq!(s.credit("iotd:eye/of../sahara").unwrap(), Some(credit()));
+        assert_eq!(s.credit("missing").unwrap(), None);
+    }
+
+    #[test]
+    fn history_appends_and_reads_back() {
+        let (_d, s) = store();
+        for id in ["a", "b"] {
+            s.append_history(&HistoryEntry {
+                applied_at: Utc::now(),
+                slot: Some("d:2026-11-28".into()),
+                image_id: id.into(),
+                renders: vec![],
+            })
+            .unwrap();
+        }
+        assert_eq!(s.history().unwrap().len(), 2);
+        assert_eq!(s.last_applied().unwrap().unwrap().image_id, "b");
+    }
+
+    #[test]
+    fn renders_are_content_unique() {
+        let (_d, s) = store();
+        let a = s.save_render("uw", (10, 10), b"one").unwrap();
+        let b = s.save_render("uw", (10, 10), b"two").unwrap();
+        let a2 = s.save_render("uw", (10, 10), b"one").unwrap();
+        assert_ne!(a, b);
+        assert_eq!(a, a2);
+    }
+
+    #[test]
+    fn pruning_never_deletes_files_in_use() {
+        let (_d, s) = store();
+        let paths: Vec<PathBuf> = (0..5)
+            .map(|i| {
+                s.save_render("uw", (1, 1), format!("{i}").as_bytes())
+                    .unwrap()
+            })
+            .collect();
+        let in_use = vec![paths[0].clone()];
+        let deleted = s.prune_renders(&in_use, 1, Duration::ZERO).unwrap();
+        assert_eq!(deleted, 3, "5 files - 1 in use - 1 newest kept");
+        assert!(paths[0].exists());
+    }
+
+    #[test]
+    fn young_renders_are_kept() {
+        let (_d, s) = store();
+        for i in 0..3 {
+            s.save_render("uw", (1, 1), format!("{i}").as_bytes())
+                .unwrap();
+        }
+        assert_eq!(
+            s.prune_renders(&[], 0, Duration::from_secs(86_400))
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn originals_are_pruned_except_current() {
+        let (_d, s) = store();
+        let keep = s.original_path("iotd:today", "/x/today.JPG");
+        let old = s.original_path("iotd:yesterday", "/x/yesterday.png");
+        assert!(keep.to_string_lossy().ends_with(".jpg"));
+        fs::write(&keep, b"1234").unwrap();
+        fs::write(&old, b"123456").unwrap();
+        assert_eq!(s.prune_originals(std::slice::from_ref(&keep)).unwrap(), 6);
+        assert!(keep.exists() && !old.exists());
+    }
+
+    #[test]
+    fn safe_names() {
+        assert_eq!(safe_name("iotd:a/b"), "iotd_a_b");
+        assert_eq!(safe_name("../etc"), "_etc");
+    }
+}

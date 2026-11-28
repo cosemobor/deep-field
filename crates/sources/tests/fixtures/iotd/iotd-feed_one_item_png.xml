@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0">
+<channel>
+	<title>NASA Image of the Day</title>
+	<link>https://www.nasa.gov/image-of-the-day/</link>
+		<item>
+			<title>Cassiopeia A &amp; Webb MIRI (trimmed test item)</title>
+			<link>https://www.nasa.gov/image-detail/cas-a-webb-miri/</link>
+			<description>Test caption. Image credit: NASA, ESA, CSA, STScI, Danny Milisavljevic (Purdue University).</description>
+			<enclosure url="https://www.nasa.gov/wp-content/uploads/2026/11/cas-a-webb-miri.png" length="9075188" type="image/png" />
+			<guid isPermaLink="false">https://www.nasa.gov/image-detail/cas-a-webb-miri/</guid>
+			<pubDate>Mon, 24 Nov 2026 15:00:00 +0000</pubDate>
+		</item>
+</channel>
+</rss>

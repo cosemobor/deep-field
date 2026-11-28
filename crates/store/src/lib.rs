@@ -121,7 +121,7 @@ impl Store {
     }
 
     pub fn open(root: PathBuf) -> Result<Self, StoreError> {
-        for sub in ["credits", "originals", "renders"] {
+        for sub in ["credits", "originals"] {
             let p = root.join(sub);
             fs::create_dir_all(&p).map_err(io(&p))?;
         }
@@ -253,6 +253,8 @@ impl Store {
     // ---- renders ----
 
     /// Write a rendered PNG under a content-unique name and return its path.
+    /// Only for modes the system can't do itself (span); single images are set
+    /// from the original file.
     /// macOS caches wallpapers by path, so new content must never reuse a name.
     pub fn save_render(
         &self,
@@ -260,6 +262,8 @@ impl Store {
         size: (u32, u32),
         png: &[u8],
     ) -> Result<PathBuf, StoreError> {
+        let dir = self.renders_dir();
+        fs::create_dir_all(&dir).map_err(io(&dir))?;
         let hash = Sha256::digest(png);
         let hex: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
         let p = self.renders_dir().join(format!(

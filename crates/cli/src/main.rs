@@ -10,14 +10,13 @@ use anyhow::{Context, Result, bail};
 use chrono::Utc;
 use clap::{Parser, Subcommand, ValueEnum};
 use display::Layout;
-use imaging::{FitMode, decode_long_side_for, decode_scaled, probe};
+use imaging::{Fit, FitMode, probe};
 use scheduler::{Frequency, Slot};
-use sha2::{Digest, Sha256};
 use sources::catalogue::{CATALOGUE_URL, Catalogue};
 use sources::{Candidate, Http, SourceError, SourceKind, apod, image_library, iotd, validate};
 use store::{AppliedRender, DailySource, HistoryEntry, Store};
 use url::Url;
-use wallpaper::WallpaperSetter;
+use wallpaper::{Scaling, WallpaperSetter};
 
 const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by NASA.";
 
@@ -40,7 +39,7 @@ enum Command {
         source: Option<SourceArg>,
         #[command(flatten)]
         render: RenderArgs,
-        /// Render and report, but don't change the wallpaper.
+        /// Download and report, but don't change the wallpaper.
         #[arg(long)]
         dry_run: bool,
     },
@@ -77,12 +76,6 @@ struct RenderArgs {
     /// How to fit the image (defaults to your settings: auto).
     #[arg(long, value_enum)]
     fit: Option<FitArg>,
-    /// Crop position for Fill: 0 = top/left, 0.5 = centre, 1 = bottom/right.
-    #[arg(long)]
-    crop: Option<f64>,
-    /// Also write the rendered PNGs to this directory.
-    #[arg(long)]
-    out: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -96,7 +89,7 @@ enum SourceArg {
 enum FitArg {
     Auto,
     Fill,
-    FitBlur,
+    Fit,
     Center,
 }
 
@@ -105,7 +98,7 @@ impl From<FitArg> for FitMode {
         match f {
             FitArg::Auto => FitMode::Auto,
             FitArg::Fill => FitMode::Fill,
-            FitArg::FitBlur => FitMode::FitBlur,
+            FitArg::Fit => FitMode::FitBlur,
             FitArg::Center => FitMode::Center,
         }
     }
@@ -349,7 +342,6 @@ fn apply(
 ) -> Result<()> {
     let settings = store.settings()?;
     let fit_mode = args.fit.map_or(settings.fit, FitMode::from);
-    let crop = args.crop.unwrap_or(settings.crop_position).clamp(0.0, 1.0);
     let setter = setter()?;
     let layout = setter.layout()?;
 
@@ -371,17 +363,8 @@ fn apply(
         ))
     })?;
 
-    // Decode once, at the size the most demanding monitor needs.
-    let targets: Vec<(u32, u32)> = layout.monitors.iter().map(|m| m.px_size).collect();
-    let decode_px = decode_long_side_for(dims, &targets);
-    tracing::info!(
-        "decoding {}×{} at long side {decode_px}",
-        dims.width,
-        dims.height
-    );
-    let decoded = decode_scaled(&original, decode_px)?;
-
-    let mut renders = Vec::new();
+    // The original is set as-is and macOS does the scaling: nothing is
+    // re-encoded or saved besides the download itself.
     println!(
         "{}",
         if dry_run {
@@ -390,51 +373,63 @@ fn apply(
             "Now showing:"
         }
     );
+    let mut applied = Vec::new();
     for m in &layout.monitors {
         let decision = imaging::choose_fit(dims.tuple(), m.px_size, fit_mode);
-        let seed = seed_for(&cand.id, m.px_size);
-        let img = imaging::render(&decoded, m.px_size, decision.fit, crop, seed)?;
-        let png = imaging::encode_png(&img)?;
-        let path = store.save_render(&m.id, m.px_size, &png)?;
-        if let Some(out) = &args.out {
-            std::fs::create_dir_all(out)?;
-            std::fs::copy(&path, out.join(path.file_name().expect("file name")))?;
-        }
+        let scaling = match decision.fit {
+            Fit::Fill => Scaling::Fill,
+            Fit::FitBlur => Scaling::Fit,
+            Fit::Center => Scaling::Center,
+        };
         println!(
-            "  {} {}×{}: {:?}{}",
+            "  {} {}×{}: {scaling:?}{}",
             short(&m.id),
             m.px_size.0,
             m.px_size.1,
-            decision.fit,
             decision
                 .warning
                 .map(|w| format!(" (warning: {w})"))
                 .unwrap_or_default()
         );
-        renders.push(AppliedRender {
-            monitor: m.id.clone(),
-            path,
-        });
+        applied.push((
+            AppliedRender {
+                monitor: m.id.clone(),
+                path: original.clone(),
+            },
+            scaling,
+        ));
     }
 
     if !dry_run {
-        for r in &renders {
+        for (r, scaling) in &applied {
             setter
-                .set(&r.monitor, &r.path)
+                .set(&r.monitor, &r.path, *scaling)
                 .with_context(|| format!("setting wallpaper on {}", short(&r.monitor)))?;
         }
-        confirm(setter.as_ref(), &renders);
+        confirm(setter.as_ref(), &applied);
         store.save_credit(&cand.id, &cand.credit)?;
         store.append_history(&HistoryEntry {
             applied_at: Utc::now(),
             slot,
             image_id: cand.id.clone(),
-            renders: renders.clone(),
+            renders: applied.iter().map(|(r, _)| r.clone()).collect(),
         })?;
-        // Keep only the current original; never delete a render that is on screen.
-        store.prune_originals(std::slice::from_ref(&original))?;
-        let in_use: Vec<PathBuf> = renders.iter().map(|r| r.path.clone()).collect();
-        store.prune_renders(&in_use, 6, Duration::from_secs(24 * 3600))?;
+        // Your other desktops may still show the last few images, so keep the
+        // originals of the 3 most recent changes; delete the rest. Also clear
+        // renders left by older versions.
+        let mut keep: Vec<PathBuf> = Vec::new();
+        for e in store.history()?.iter().rev() {
+            for r in &e.renders {
+                if !keep.contains(&r.path) {
+                    keep.push(r.path.clone());
+                }
+            }
+            if keep.len() >= 3 {
+                break;
+            }
+        }
+        store.prune_originals(&keep)?;
+        let _ = std::fs::remove_dir_all(store.renders_dir());
     }
     print_credit(&cand.credit);
     Ok(())
@@ -468,8 +463,8 @@ async fn fetch(
 
 /// macOS sometimes applies wallpapers late (or not at all on some Tahoe
 /// builds): read back and retry once, warning rather than failing.
-fn confirm(setter: &dyn WallpaperSetter, renders: &[AppliedRender]) {
-    for r in renders {
+fn confirm(setter: &dyn WallpaperSetter, applied: &[(AppliedRender, Scaling)]) {
+    for (r, scaling) in applied {
         let ok = (0..4).any(|i| {
             if i > 0 {
                 std::thread::sleep(Duration::from_millis(500));
@@ -481,7 +476,7 @@ fn confirm(setter: &dyn WallpaperSetter, renders: &[AppliedRender]) {
                 .is_some_and(|p| same(&p, &r.path))
         });
         if !ok {
-            let _ = setter.set(&r.monitor, &r.path);
+            let _ = setter.set(&r.monitor, &r.path, *scaling);
             std::thread::sleep(Duration::from_millis(500));
             if !setter
                 .current(&r.monitor)
@@ -558,11 +553,6 @@ fn print_monitors(layout: &Layout, json: bool) -> Result<()> {
 
 fn short(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
-}
-
-fn seed_for(id: &str, size: (u32, u32)) -> u64 {
-    let h = Sha256::digest(format!("{id}|{}x{}", size.0, size.1));
-    u64::from_le_bytes(h[..8].try_into().expect("8 bytes"))
 }
 
 fn same(a: &Path, b: &Path) -> bool {

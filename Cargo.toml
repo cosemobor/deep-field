@@ -40,7 +40,7 @@ url = { version = "2", features = ["serde"] }
 
 # macOS
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSScreen", "NSGraphics", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSScreen", "NSGraphics", "NSColor", "objc2-core-foundation"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFDictionary", "CFNumber", "CFString", "CFURL", "CFUUID", "CFData", "CFCGTypes"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay", "CGDisplayConfiguration", "CGImage", "CGColorSpace", "CGContext", "CGBitmapContext"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSDictionary", "NSError", "NSArray", "NSValue", "NSGeometry", "NSObjCRuntime", "NSPathUtilities", "NSEnumerator"] }

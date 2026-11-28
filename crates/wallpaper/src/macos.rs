@@ -3,7 +3,7 @@
 //! Only the Space each screen is currently showing changes; there is no API to
 //! set every Space (re-applying on Space switches comes with the menu-bar app).
 //! macOS caches wallpapers by file path, so callers must pass a new path for
-//! new content.
+//! new content. The original file is set as-is; macOS does the scaling.
 
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
@@ -14,16 +14,16 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{
-    NSScreen, NSWorkspace, NSWorkspaceDesktopImageAllowClippingKey,
-    NSWorkspaceDesktopImageScalingKey,
+    NSColor, NSScreen, NSWorkspace, NSWorkspaceDesktopImageAllowClippingKey,
+    NSWorkspaceDesktopImageFillColorKey, NSWorkspaceDesktopImageScalingKey,
 };
 use objc2_core_foundation::{CFRetained, CFUUID};
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
-use crate::{WallpaperError, WallpaperSetter};
+use crate::{Scaling, WallpaperError, WallpaperSetter};
 
-/// `NSImageScaleProportionallyUpOrDown`. Renders are pixel-exact, so this is a
-/// no-op; it only matters if the screen resolution changes before we re-render.
+/// `NSImageScaling` values.
+const SCALE_NONE: u64 = 2;
 const SCALE_PROPORTIONALLY_UP_OR_DOWN: u64 = 3;
 
 #[link(name = "ColorSync", kind = "framework")]
@@ -105,19 +105,31 @@ impl WallpaperSetter for MacSetter {
         Layout::from_macos(&screens).map_err(|e| WallpaperError::Layout(e.to_string()))
     }
 
-    fn set(&self, monitor: &MonitorId, image: &Path) -> Result<(), WallpaperError> {
+    fn set(
+        &self,
+        monitor: &MonitorId,
+        image: &Path,
+        scaling: Scaling,
+    ) -> Result<(), WallpaperError> {
         let screen = self.screen(monitor)?;
         let url = NSURL::fileURLWithPath(&NSString::from_str(&image.to_string_lossy()));
-        let scaling = NSNumber::new_u64(SCALE_PROPORTIONALLY_UP_OR_DOWN);
-        let clip = NSNumber::new_bool(true);
+        let (scale, clip) = match scaling {
+            Scaling::Fill => (SCALE_PROPORTIONALLY_UP_OR_DOWN, true),
+            Scaling::Fit => (SCALE_PROPORTIONALLY_UP_OR_DOWN, false),
+            Scaling::Center => (SCALE_NONE, false),
+        };
+        let scale = NSNumber::new_u64(scale);
+        let clip = NSNumber::new_bool(clip);
+        let black = NSColor::blackColor();
         // SAFETY: static option keys provided by AppKit.
         let options: Retained<NSDictionary<NSString, AnyObject>> = unsafe {
             NSDictionary::from_slices(
                 &[
                     NSWorkspaceDesktopImageScalingKey,
                     NSWorkspaceDesktopImageAllowClippingKey,
+                    NSWorkspaceDesktopImageFillColorKey,
                 ],
-                &[scaling.as_ref(), clip.as_ref()],
+                &[scale.as_ref(), clip.as_ref(), black.as_ref()],
             )
         };
         let workspace = NSWorkspace::sharedWorkspace();

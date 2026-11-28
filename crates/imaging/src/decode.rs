@@ -201,7 +201,7 @@ mod mac {
         drop(ctx);
 
         let mut rgb = Vec::with_capacity(w * h * 3);
-        for px in rgbx.chunks_exact(4) {
+        for px in rgbx.as_chunks::<4>().0 {
             rgb.extend_from_slice(&px[..3]);
         }
         RgbImage::from_raw(w as u32, h as u32, rgb)

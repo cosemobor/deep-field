@@ -16,3 +16,7 @@ release.env
 
 # Spike test image (large; regenerate locally, see spikes/hello-tray/README.md)
 spikes/hello-tray/src-tauri/test.png
+
+# Curation working files (regenerate with `just curate`)
+catalogue/proposed.json
+catalogue/review.html

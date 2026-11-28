@@ -35,10 +35,10 @@ pub struct ApiError {
 
 /// Parse a single entry or a date-range array.
 pub fn parse(json: &str) -> Result<Vec<Entry>, SourceError> {
-    if let Ok(e) = serde_json::from_str::<ApiError>(json) {
-        if let (Some(code), Some(msg)) = (e.code, e.msg) {
-            return Err(SourceError::Api(format!("APOD {code}: {msg}")));
-        }
+    if let Ok(e) = serde_json::from_str::<ApiError>(json)
+        && let (Some(code), Some(msg)) = (e.code, e.msg)
+    {
+        return Err(SourceError::Api(format!("APOD {code}: {msg}")));
     }
     if json.trim_start().starts_with('[') {
         serde_json::from_str(json).map_err(|e| SourceError::Parse(format!("apod: {e}")))

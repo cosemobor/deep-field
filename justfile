@@ -45,3 +45,12 @@ verify-mac APP:
 # just latest-json 0.1.0 https://github.com/cosemobor/wallpapers/releases/download/v0.1.0/App.app.tar.gz path/to/App.app.tar.gz.sig > latest.json
 latest-json VERSION URL SIG NOTES="":
     scripts/make-latest-json.sh "{{VERSION}}" "{{URL}}" "{{SIG}}" "{{NOTES}}"
+
+# Build the release CLI and set today's wallpaper (pass e.g. `--dry-run`).
+today *ARGS:
+    cargo build -q --release -p cli
+    ./target/release/wallpapers today {{ARGS}}
+
+# Re-run the catalogue curation (then review catalogue/review.html).
+curate *ARGS:
+    python3 -I catalogue/curate.py {{ARGS}}

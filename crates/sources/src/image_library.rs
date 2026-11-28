@@ -93,10 +93,10 @@ pub fn credit_of(
 }
 
 pub fn parse_search(json: &str) -> Result<SearchPage, SourceError> {
-    if let Ok(err) = serde_json::from_str::<serde_json::Value>(json) {
-        if let Some(reason) = err.get("reason").and_then(|r| r.as_str()) {
-            return Err(SourceError::Api(reason.to_owned()));
-        }
+    if let Ok(err) = serde_json::from_str::<serde_json::Value>(json)
+        && let Some(reason) = err.get("reason").and_then(|r| r.as_str())
+    {
+        return Err(SourceError::Api(reason.to_owned()));
     }
     let r: SearchResponse =
         serde_json::from_str(json).map_err(|e| SourceError::Parse(format!("search: {e}")))?;

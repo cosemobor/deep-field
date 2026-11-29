@@ -143,7 +143,6 @@ fn fit_rank(dims: (u32, u32), targets: &[(u32, u32)]) -> f64 {
 /// Fingerprint of the settings that change what is shown.
 pub fn settings_fingerprint(s: &Settings) -> String {
     let key = serde_json::json!({
-        "frequency": s.frequency,
         "mode": s.monitor_mode,
         "source": s.daily_source,
         "categories": s.categories,
@@ -222,6 +221,9 @@ impl Engine {
         }
         let sfp = settings_fingerprint(&settings);
         let lfp = layout.fingerprint();
+        let mut keep_current = false;
+        // Next and Random never re-show what is on screen at the press.
+        let mut avoid: Vec<String> = Vec::new();
         match &req {
             Request::Scheduled => {
                 if slot.is_none() {
@@ -236,14 +238,36 @@ impl Engine {
                         f.next_at.with_timezone(&chrono::Local).format("%H:%M")
                     )));
                 }
-                if st.applied.as_ref().is_some_and(|a| {
-                    a.slot == slot_id && a.settings_fp == sfp && a.layout_fp == lfp
-                }) {
-                    return Ok(Outcome::Skipped("already up to date".into()));
+                if let Some(a) = &st.applied {
+                    // A frequency change keeps today's image; the new
+                    // schedule starts at its next change.
+                    let freq_changed = a.frequency.is_some_and(|f| f != settings.frequency);
+                    let slot_changed = a.slot != slot_id && !freq_changed;
+                    let changed = a.settings_fp != sfp || a.layout_fp != lfp;
+                    if !slot_changed && !changed {
+                        if freq_changed {
+                            st.applied = Some(state::Applied {
+                                slot: slot_id.clone(),
+                                frequency: Some(settings.frequency),
+                                ..a.clone()
+                            });
+                            st.save(&self.store)?;
+                        }
+                        return Ok(Outcome::Skipped("already up to date".into()));
+                    }
+                    if !slot_changed {
+                        // Settings or screens changed: keep what is showing
+                        // where it still works.
+                        tracing::info!("settings or screens changed; re-applying");
+                        keep_current = true;
+                    }
                 }
             }
             Request::Now => st.manual = None,
             Request::Manual(m) => {
+                if matches!(m, Manual::Next { .. } | Manual::Random { .. }) {
+                    avoid = self.on_screen();
+                }
                 st.manual = Some(state::ManualFor {
                     slot: slot_id.clone(),
                     manual: m.clone(),
@@ -258,7 +282,12 @@ impl Engine {
             daily_like,
             manual: st.manual.as_ref().map(|m| &m.manual),
         };
-        let chosen = match self.choose_all(&jobs, &layout, &ctx, &st) {
+        let keep = if keep_current {
+            self.current_picks(&jobs, &layout, &settings, st.manual.is_some())
+        } else {
+            vec![None; jobs.len()]
+        };
+        let chosen = match self.choose_all(&jobs, &layout, &ctx, &st, &avoid, keep) {
             Ok(c) => c,
             Err(e) => {
                 let reason = format!("{e:#}");
@@ -296,6 +325,7 @@ impl Engine {
         }
         st.applied = Some(state::Applied {
             slot: slot_id,
+            frequency: Some(settings.frequency),
             settings_fp: sfp,
             layout_fp: lfp,
             at: now,
@@ -320,17 +350,27 @@ impl Engine {
         layout: &Layout,
         ctx: &PickCtx<'_>,
         st: &State,
+        avoid: &[String],
+        keep: Vec<Option<Ready>>,
     ) -> Result<Vec<(Job, Ready)>> {
-        let catalogue = self.catalogue();
-        // Next and Random never re-show what is on screen now.
-        let mut used: Vec<String> = match ctx.manual {
-            Some(Manual::Next { .. } | Manual::Random { .. }) => self.on_screen(),
-            _ => Vec::new(),
-        };
+        let mut catalogue: Option<Catalogue> = None; // loaded only if needed
+        let mut used: Vec<String> = avoid.to_vec();
         let mut out = Vec::new();
-        for job in jobs {
+        for (job, kept) in jobs.iter().zip(keep) {
+            if let Some(r) = kept.filter(|r| !used.contains(&r.id)) {
+                used.push(r.id.clone());
+                out.push((job.clone(), r));
+                continue;
+            }
             let ready = self
-                .choose(job, layout, ctx, st, &catalogue, &used)
+                .choose(
+                    job,
+                    layout,
+                    ctx,
+                    st,
+                    catalogue.get_or_insert_with(|| self.catalogue()),
+                    &used,
+                )
                 .with_context(|| format!("no usable image for screen group {}", job.rank + 1))?;
             used.push(ready.id.clone());
             out.push((job.clone(), ready));
@@ -669,6 +709,55 @@ impl Engine {
             );
         }
         Ok(())
+    }
+
+    /// For each job, the image already on its screens, if it can stay:
+    /// the original is still on disk, it is still in the selected
+    /// categories, and it suits the screens (or was chosen by hand).
+    fn current_picks(
+        &self,
+        jobs: &[Job],
+        layout: &Layout,
+        settings: &Settings,
+        manual: bool,
+    ) -> Vec<Option<Ready>> {
+        let history = self.store.history().unwrap_or_default();
+        let last = history.last().map(|e| e.applied_at);
+        let round: Vec<&HistoryEntry> = history
+            .iter()
+            .filter(|e| Some(e.applied_at) == last)
+            .collect();
+        let catalogue = fetch::cached_catalogue(&self.store);
+        let all = catalogue.order(&[]);
+        let allowed = catalogue.order(&settings.categories);
+        let renders = self.store.renders_dir();
+        jobs.iter()
+            .map(|job| {
+                let (entry, path) = round.iter().find_map(|e| {
+                    e.renders
+                        .iter()
+                        .find(|r| job.monitors.iter().any(|m| m.id == r.monitor))
+                        .filter(|r| !r.path.starts_with(&renders) && r.path.exists())
+                        .map(|r| (*e, r.path.clone()))
+                })?;
+                let id = &entry.image_id;
+                let in_catalogue = all.iter().any(|i| &i.nasa_id == id);
+                if in_catalogue && !allowed.iter().any(|i| &i.nasa_id == id) {
+                    return None;
+                }
+                let dims = imaging::probe(&path).ok()?.tuple();
+                if !manual && !suits(dims, &targets(job, layout)) {
+                    return None;
+                }
+                let credit = self.store.credit(id).ok().flatten()?;
+                Some(Ready {
+                    id: id.clone(),
+                    credit,
+                    path,
+                    dims,
+                })
+            })
+            .collect()
     }
 
     /// Image ids shown by the last change.

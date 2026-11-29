@@ -291,6 +291,7 @@ fn scheduled_run_is_skipped_when_off_or_up_to_date() {
     let st = State {
         applied: Some(state::Applied {
             slot: Slot::now(Frequency::Daily).map(|s| s.id()),
+            frequency: Some(Frequency::Daily),
             settings_fp: settings_fingerprint(&settings),
             layout_fp: l.fingerprint(),
             at: Utc::now(),
@@ -322,4 +323,87 @@ fn a_pending_retry_defers_scheduled_runs() {
         Outcome::Deferred(why) => assert!(why.contains("retrying")),
         o => panic!("{o:?}"),
     }
+}
+
+fn laptop() -> Layout {
+    Layout {
+        monitors: vec![mon("LAPTOP", 0.0, 0.0, 1728.0, 1117.0, 2.0)],
+    }
+}
+
+/// Apply `r` as the current wallpaper and record it as this slot's change
+/// under `settings`.
+fn show(e: &Engine, s: &FakeSetter, l: &Layout, settings: &Settings, r: &Ready) {
+    let chosen = vec![(jobs(l, settings.monitor_mode).remove(0), r.clone())];
+    e.apply(s, l, settings, &chosen, false, None).unwrap();
+    State {
+        applied: Some(state::Applied {
+            slot: Slot::now(settings.frequency).map(|s| s.id()),
+            frequency: Some(settings.frequency),
+            settings_fp: settings_fingerprint(settings),
+            layout_fp: l.fingerprint(),
+            at: Utc::now(),
+        }),
+        ..State::default()
+    }
+    .save(e.store())
+    .unwrap();
+}
+
+#[test]
+fn changing_a_setting_keeps_the_image_on_screen() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let settings = Settings {
+        frequency: Frequency::Daily,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    let r = ready(d.path(), "BIG", 3600, 2400);
+    show(&e, &s, &l, &settings, &r);
+
+    // Fit changes: re-applied, same image, no new pick.
+    let changed = Settings {
+        fit: FitMode::Center,
+        ..settings.clone()
+    };
+    e.store().save_settings(&changed).unwrap();
+    match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
+        o => panic!("{o:?}"),
+    }
+    let set = s.set.borrow();
+    assert_eq!(set.last().unwrap().1, r.path);
+    assert_eq!(set.last().unwrap().2, Scaling::Center);
+}
+
+#[test]
+fn changing_frequency_waits_for_the_next_change() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let settings = Settings {
+        frequency: Frequency::Daily,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    show(&e, &s, &l, &settings, &ready(d.path(), "BIG", 3600, 2400));
+    let before = s.set.borrow().len();
+
+    let hourly = Settings {
+        frequency: Frequency::Hourly,
+        ..settings
+    };
+    e.store().save_settings(&hourly).unwrap();
+    match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Skipped(why) => assert!(why.contains("up to date")),
+        o => panic!("{o:?}"),
+    }
+    assert_eq!(s.set.borrow().len(), before);
+    // Adopted into the hourly schedule, so the next tick is quiet too.
+    let a = State::load(e.store()).applied.unwrap();
+    assert_eq!(a.frequency, Some(Frequency::Hourly));
+    assert_eq!(a.slot, Slot::now(Frequency::Hourly).map(|s| s.id()));
 }

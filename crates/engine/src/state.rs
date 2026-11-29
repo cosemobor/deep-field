@@ -31,6 +31,9 @@ pub struct ManualFor {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Applied {
     pub slot: Option<String>,
+    /// The frequency `slot` belongs to (absent in older state files).
+    #[serde(default)]
+    pub frequency: Option<scheduler::Frequency>,
     pub settings_fp: String,
     pub layout_fp: String,
     pub at: DateTime<Utc>,

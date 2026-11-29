@@ -25,6 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
 mod settings;
+mod updater;
 
 const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by NASA.";
 const MAX_TITLE: usize = 60;
@@ -52,12 +53,15 @@ struct Handles {
     modes: Vec<(MonitorMode, CheckMenuItem<Wry>)>,
     cats: Vec<(String, CheckMenuItem<Wry>)>,
     login: CheckMenuItem<Wry>,
+    update: MenuItem<Wry>,
 }
 
 struct AppState {
     tx: Mutex<Sender<Cmd>>,
     handles: Mutex<Option<Handles>>,
     about_url: Mutex<Option<String>>,
+    /// An update found by the last check, ready to install.
+    update: Mutex<Option<tauri_plugin_updater::Update>>,
     store: Store,
 }
 
@@ -72,6 +76,10 @@ fn main() {
 
     let store = Store::open_default().expect("cannot open the app's data folder");
     let first_run = !store.root().join("settings.toml").exists();
+    // Run from the disk image or a quarantined Downloads copy: launch at
+    // login and updates won't work there, so ask to move it first.
+    let misplaced = !cfg!(debug_assertions)
+        && std::env::current_exe().is_ok_and(|p| is_misplaced(&p.to_string_lossy()));
     let (tx, rx) = mpsc::channel::<Cmd>();
     let rx = Arc::new(Mutex::new(Some(rx)));
 
@@ -85,10 +93,12 @@ fn main() {
             None::<Vec<&str>>,
         ))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
             tx: Mutex::new(tx),
             handles: Mutex::new(None),
             about_url: Mutex::new(None),
+            update: Mutex::new(None),
             store: store.clone(),
         })
         .invoke_handler(tauri::generate_handler![
@@ -97,9 +107,14 @@ fn main() {
             settings::set_login,
             settings::clear_downloads,
             settings::open_link,
+            settings::quit_app,
         ])
         .setup(move |app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
+            if misplaced {
+                settings::open_page(app.handle(), "index.html?move=1");
+                return Ok(());
+            }
             if first_run {
                 // Launch at login is on by default (disclosed in the menu).
                 let _ = app.autolaunch().enable();
@@ -107,6 +122,7 @@ fn main() {
             }
             build_tray(app.handle())?;
             observe_system(app.handle());
+            updater::start(app.handle());
             if first_run {
                 settings::open(app.handle(), true);
             }
@@ -120,15 +136,23 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build the app");
 
-    app.run(|_app, event| {
+    app.run(move |_app, event| {
         // Menu-bar app: closing windows never quits; only the Quit item does.
+        // (Except the "move me to Applications" window: closing it quits.)
         if let RunEvent::ExitRequested {
             code: None, api, ..
         } = event
+            && !misplaced
         {
             api.prevent_exit();
         }
     });
+}
+
+/// Running from somewhere macOS won't let it stay: a mounted disk image or
+/// a translocated (quarantined, unmoved) copy.
+fn is_misplaced(exe: &str) -> bool {
+    exe.contains("/AppTranslocation/") || exe.starts_with("/Volumes/")
 }
 
 // ---------- menu ----------
@@ -229,13 +253,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         app.autolaunch().is_enabled().unwrap_or(false),
         None::<&str>,
     )?;
-    let open_settings = MenuItem::with_id(
-        app,
-        "settings",
-        "Settings…",
-        true,
-        Some("CmdOrCtrl+,"),
-    )?;
+    let open_settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+    let update = MenuItem::with_id(app, "update", updater::IDLE_TEXT, true, None::<&str>)?;
     let spaces = MenuItem::with_id(
         app,
         "spaces",
@@ -280,6 +299,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &spaces,
             &sep()?,
             &version,
+            &update,
             &disclaimer,
             &quit,
         ],
@@ -304,6 +324,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         modes,
         cats,
         login,
+        update,
     });
     Ok(())
 }
@@ -316,6 +337,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "next" => send(Cmd::Next),
         "settings" => settings::open(app, false),
+        "update" => updater::clicked(app),
         "random" => send(Cmd::Random),
         "about" => {
             if let Some(url) = state.about_url.lock().unwrap().clone() {
@@ -535,7 +557,7 @@ pub(crate) fn sync_login_check(app: &AppHandle, on: bool) {
 /// A copy of the menu handles. Never hold the mutex while touching menu
 /// items: from the worker, menu calls wait for the main thread, and a menu
 /// click on the main thread may be waiting for this mutex (a deadlock).
-fn handles(app: &AppHandle) -> Option<Handles> {
+pub(crate) fn handles(app: &AppHandle) -> Option<Handles> {
     app.state::<AppState>().handles.lock().unwrap().clone()
 }
 
@@ -655,5 +677,18 @@ mod tests {
         ] {
             assert_eq!(from_id::<MonitorMode>(&enum_id(&m)), Some(m));
         }
+    }
+
+    #[test]
+    fn running_from_the_disk_image_or_translocated_is_misplaced() {
+        assert!(is_misplaced(
+            "/Volumes/NASA Wallpapers/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+        ));
+        assert!(is_misplaced(
+            "/private/var/folders/x/AppTranslocation/ABC/d/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+        ));
+        assert!(!is_misplaced(
+            "/Applications/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+        ));
     }
 }

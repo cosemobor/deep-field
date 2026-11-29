@@ -2,14 +2,43 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "NASA Wallpapers",
   "identifier": "io.github.cosemobor.nasa-wallpapers",
-  "build": { "frontendDist": "dist" },
-  "app": { "windows": [], "withGlobalTauri": true, "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" } },
+  "build": {
+    "frontendDist": "dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    }
+  },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "copyright": "Unofficial. Imagery from NASA. Not affiliated with or endorsed by NASA.",
     "category": "Utility",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "12.0", "signingIdentity": "-" }
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExRjBENENGNkNBQThDMjMKUldRampLcHN6OVR3b2Jwdmo4T2JrcTJnazJuYUYwZDg5VmlUTXpxVFBCVUQrek5qM05YT09jeUgK",
+      "endpoints": [
+        "https://github.com/cosemobor/wallpapers/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

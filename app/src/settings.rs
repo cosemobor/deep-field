@@ -18,17 +18,24 @@ const LABEL: &str = "settings";
 
 /// Show the Settings window, creating it if needed.
 pub fn open(app: &AppHandle, welcome: bool) {
+    open_page(
+        app,
+        if welcome {
+            "index.html?welcome=1"
+        } else {
+            "index.html"
+        },
+    );
+}
+
+/// Show the window with a given page (if not already open).
+pub fn open_page(app: &AppHandle, page: &str) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return;
     }
-    let page = if welcome {
-        "index.html?welcome=1"
-    } else {
-        "index.html"
-    };
     match WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(page.into()))
         .title("NASA Wallpapers")
         .inner_size(560.0, 720.0)
@@ -194,12 +201,7 @@ pub fn save_settings(app: AppHandle, settings: Editable) -> Result<View, String>
 #[tauri::command]
 pub fn set_login(app: AppHandle, on: bool) -> Result<bool, String> {
     let al = app.autolaunch();
-    if on {
-        al.enable()
-    } else {
-        al.disable()
-    }
-    .map_err(|e| e.to_string())?;
+    if on { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
     let now = al.is_enabled().unwrap_or(on);
     crate::sync_login_check(&app, now);
     Ok(now)
@@ -240,4 +242,9 @@ pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
 }

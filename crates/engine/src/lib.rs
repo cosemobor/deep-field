@@ -153,6 +153,9 @@ pub fn settings_fingerprint(s: &Settings) -> String {
     h[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// How many past images History lists (and keeps thumbnails for).
+pub const HISTORY_LEN: usize = 200;
+
 /// How many catalogue steps to try before giving up on a job.
 const MAX_TRIES: usize = 8;
 /// Originals kept from recent changes: other desktops (Spaces) may still
@@ -435,6 +438,28 @@ impl Engine {
         // Catalogue steps for this job: (slot, rank, count, step).
         let (base_step, random) = match manual {
             Some(Manual::Image { id, .. }) => {
+                // Shown before (e.g. from History): reuse what we know, which
+                // also covers Image of the Day items the Library can't find.
+                let known = self
+                    .store
+                    .credit(id)
+                    .ok()
+                    .flatten()
+                    .zip(self.store.image_url(id))
+                    .and_then(|(credit, url)| {
+                        Some(sources::Candidate {
+                            id: id.clone(),
+                            credit,
+                            image_url: url::Url::parse(&url).ok()?,
+                            expected_bytes: None,
+                            dims: None,
+                        })
+                    });
+                if let Some(c) = known {
+                    return self
+                        .rt
+                        .block_on(fetch::download(&self.http, &self.store, &c));
+                }
                 let r = self.rt.block_on(async {
                     let c = fetch::library_candidate(
                         &self.http,
@@ -679,6 +704,7 @@ impl Engine {
         for ((_, ready), entry) in chosen.iter().zip(&rounds) {
             self.store.save_credit(&ready.id, &ready.credit)?;
             self.store.append_history(entry)?;
+            self.save_thumb(ready);
         }
         Ok(shown)
     }
@@ -751,6 +777,17 @@ impl Engine {
             self.store.prune_renders(&keep, 0, Duration::ZERO)?;
             let _ = std::fs::remove_dir(&renders); // only succeeds when empty
         }
+        // Thumbnails only for what History lists.
+        let mut ids: Vec<String> = Vec::new();
+        for e in history.iter().rev() {
+            if !ids.contains(&e.image_id) {
+                ids.push(e.image_id.clone());
+                if ids.len() == HISTORY_LEN {
+                    break;
+                }
+            }
+        }
+        let _ = self.store.prune_thumbs(&ids);
         let pruned = wallpaper::system_cache::prune_default();
         if pruned.files > 0 {
             tracing::info!(
@@ -809,6 +846,20 @@ impl Engine {
                 })
             })
             .collect()
+    }
+
+    /// A small preview for History (best effort; once per image).
+    fn save_thumb(&self, ready: &Ready) {
+        if self.store.thumb_path(&ready.id).exists() {
+            return;
+        }
+        let r = imaging::decode_scaled(&ready.path, 480)
+            .map_err(anyhow::Error::from)
+            .and_then(|img| Ok(imaging::encode_jpeg(&img, 80)?))
+            .and_then(|jpg| Ok(self.store.save_thumb(&ready.id, &jpg)?));
+        if let Err(e) = r {
+            tracing::info!("no thumbnail for {}: {e:#}", ready.id);
+        }
     }
 
     /// Image ids shown by the last change.

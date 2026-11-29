@@ -203,6 +203,9 @@ fn same_mode_sets_the_original_on_every_screen() {
     assert_eq!(e.store().history().unwrap().len(), 1);
     // No renders folder for plain modes.
     assert!(!e.store().renders_dir().exists());
+    // A small thumbnail for History.
+    let thumb = imaging::probe(&e.store().thumb_path("PIA1")).unwrap();
+    assert_eq!(thumb.long_side(), 480);
 }
 
 #[test]

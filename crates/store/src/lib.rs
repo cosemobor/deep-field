@@ -191,6 +191,66 @@ impl Store {
         write_atomic(&p, &json)
     }
 
+    /// Small JPEG previews of shown images, for History.
+    pub fn thumbs_dir(&self) -> PathBuf {
+        self.root.join("thumbs")
+    }
+
+    pub fn thumb_path(&self, image_id: &str) -> PathBuf {
+        self.thumbs_dir()
+            .join(format!("{}.jpg", safe_name(image_id)))
+    }
+
+    pub fn save_thumb(&self, image_id: &str, jpeg: &[u8]) -> Result<(), StoreError> {
+        let dir = self.thumbs_dir();
+        fs::create_dir_all(&dir).map_err(io(&dir))?;
+        write_atomic(&self.thumb_path(image_id), jpeg)
+    }
+
+    /// Delete thumbnails of images not in `keep_ids`.
+    pub fn prune_thumbs(&self, keep_ids: &[String]) -> Result<usize, StoreError> {
+        let keep: Vec<PathBuf> = keep_ids.iter().map(|id| self.thumb_path(id)).collect();
+        let mut deleted = 0;
+        if let Ok(rd) = fs::read_dir(self.thumbs_dir()) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if !keep.contains(&p) && fs::remove_file(&p).is_ok() {
+                    deleted += 1;
+                }
+            }
+        }
+        Ok(deleted)
+    }
+
+    fn urls_path(&self) -> PathBuf {
+        self.root.join("image-urls.json")
+    }
+
+    /// Where an image was downloaded from, so it can be shown again later
+    /// (Image of the Day items aren't in NASA's searchable library).
+    pub fn image_url(&self, image_id: &str) -> Option<String> {
+        let map: std::collections::HashMap<String, String> =
+            serde_json::from_slice(&fs::read(self.urls_path()).ok()?).ok()?;
+        map.get(image_id).cloned()
+    }
+
+    pub fn save_image_url(&self, image_id: &str, url: &str) -> Result<(), StoreError> {
+        let path = self.urls_path();
+        let mut map: std::collections::HashMap<String, String> = fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        if map.get(image_id).is_some_and(|u| u == url) {
+            return Ok(());
+        }
+        map.insert(image_id.to_owned(), url.to_owned());
+        let json = serde_json::to_vec(&map).map_err(|e| StoreError::Format {
+            path: path.clone(),
+            msg: e.to_string(),
+        })?;
+        write_atomic(&path, &json)
+    }
+
     fn focus_path(&self) -> PathBuf {
         self.root.join("focus.json")
     }

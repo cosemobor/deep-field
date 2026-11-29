@@ -131,7 +131,7 @@ fn dir_size(dir: &std::path::Path) -> u64 {
 
 #[tauri::command]
 pub fn get_view(app: AppHandle) -> Result<View, String> {
-    tracing::debug!("Settings window loaded its view");
+    tracing::debug!("window loaded its settings");
     view(&app)
 }
 

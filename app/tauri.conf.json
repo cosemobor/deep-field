@@ -3,7 +3,7 @@
   "productName": "NASA Wallpapers",
   "identifier": "io.github.cosemobor.nasa-wallpapers",
   "build": { "frontendDist": "dist" },
-  "app": { "windows": [], "security": { "csp": null } },
+  "app": { "windows": [], "withGlobalTauri": true, "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" } },
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],

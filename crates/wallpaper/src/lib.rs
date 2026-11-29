@@ -48,6 +48,9 @@ pub trait WallpaperSetter {
 pub mod system_cache;
 
 #[cfg(target_os = "macos")]
+pub mod observe;
+
+#[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::MacSetter;

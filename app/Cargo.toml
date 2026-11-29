@@ -24,6 +24,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 wallpaper.workspace = true
 display.workspace = true
+imaging.workspace = true
 chrono.workspace = true
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart = "2"

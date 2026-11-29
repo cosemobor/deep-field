@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, Timelike, Utc};
 use display::{Layout, MonitorId};
@@ -24,6 +24,8 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_opener::OpenerExt;
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
+mod settings;
+
 const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by NASA.";
 const MAX_TITLE: usize = 60;
 
@@ -33,6 +35,10 @@ enum Cmd {
     Tick,
     Next,
     Random,
+    /// The Mac woke: check once the network is likely back.
+    Wake,
+    /// Screens were added, removed or rearranged: check once they settle.
+    Screens,
 }
 
 /// Menu items that change at runtime. Cheap to clone (shared handles).
@@ -70,8 +76,9 @@ fn main() {
     let rx = Arc::new(Mutex::new(Some(rx)));
 
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {
-            // Already running: nothing to show (menu-bar only).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Opened again while running: show Settings.
+            settings::open(app, false);
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -84,6 +91,13 @@ fn main() {
             about_url: Mutex::new(None),
             store: store.clone(),
         })
+        .invoke_handler(tauri::generate_handler![
+            settings::get_view,
+            settings::save_settings,
+            settings::set_login,
+            settings::clear_downloads,
+            settings::open_link,
+        ])
         .setup(move |app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
             if first_run {
@@ -92,6 +106,10 @@ fn main() {
                 let _ = store.save_settings(&store.settings().unwrap_or_default());
             }
             build_tray(app.handle())?;
+            observe_system(app.handle());
+            if first_run {
+                settings::open(app.handle(), true);
+            }
             let rx = rx.lock().unwrap().take().expect("setup runs once");
             let handle = app.handle().clone();
             std::thread::Builder::new()
@@ -211,6 +229,13 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         app.autolaunch().is_enabled().unwrap_or(false),
         None::<&str>,
     )?;
+    let open_settings = MenuItem::with_id(
+        app,
+        "settings",
+        "Settings…",
+        true,
+        Some("CmdOrCtrl+,"),
+    )?;
     let spaces = MenuItem::with_id(
         app,
         "spaces",
@@ -251,6 +276,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &cat_menu,
             &mode_menu,
             &login,
+            &open_settings,
             &spaces,
             &sep()?,
             &version,
@@ -289,6 +315,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     };
     match id {
         "next" => send(Cmd::Next),
+        "settings" => settings::open(app, false),
         "random" => send(Cmd::Random),
         "about" => {
             if let Some(url) = state.about_url.lock().unwrap().clone() {
@@ -299,9 +326,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             let al = app.autolaunch();
             let on = al.is_enabled().unwrap_or(false);
             let _ = if on { al.disable() } else { al.enable() };
-            if let Some(h) = handles(app) {
-                let _ = h.login.set_checked(al.is_enabled().unwrap_or(!on));
-            }
+            sync_login_check(app, al.is_enabled().unwrap_or(!on));
         }
         "quit" => app.exit(0),
         other => {
@@ -347,7 +372,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 }
 
 /// Change settings, refresh the check marks and let the worker re-apply.
-fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settings)) {
+pub(crate) fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settings)) {
     let state = app.state::<AppState>();
     let mut s = state.store.settings().unwrap_or_default();
     f(&mut s);
@@ -403,61 +428,107 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
     };
     let setter = MainThreadSetter { app: app.clone() };
     refresh_now_showing(&app, &state.store, None);
-    let mut cmd = Cmd::Tick; // check right away at launch
+    let mut cmd = Some(Cmd::Tick); // check right away at launch
+    // A check due soon after a system event.
+    let mut soon: Option<Instant> = None;
     loop {
-        let (req, busy) = match cmd {
-            Cmd::Tick => (Request::Scheduled, false),
-            Cmd::Next => {
-                let step = match State::load(&state.store).manual.map(|m| m.manual) {
-                    Some(Manual::Next { step }) => step + 1,
-                    _ => 1,
-                };
-                (Request::Manual(Manual::Next { step }), true)
-            }
-            Cmd::Random => {
-                // Use the seed whose image is already downloaded, if any.
-                let seed = State::load(&state.store)
-                    .random_seed
-                    .unwrap_or_else(|| Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64);
-                (Request::Manual(Manual::Random { seed }), true)
-            }
-        };
-        set_busy(&app, busy);
-        let mut applied = false;
-        let problem = match engine.run(&setter, req, &Options::default()) {
-            Ok(Outcome::Applied(_)) => {
-                applied = true;
-                None
-            }
-            Ok(Outcome::Skipped(why)) => {
-                tracing::debug!("{why}");
-                None
-            }
-            Ok(Outcome::Deferred(why)) => {
-                tracing::warn!("{why}");
-                Some("Offline — showing the last image")
-            }
-            Err(e) => {
-                tracing::error!("{e:#}");
-                Some("Couldn't change the wallpaper")
-            }
-        };
-        set_busy(&app, false);
-        refresh_now_showing(&app, &state.store, problem);
-        // Download the next Next/Random images now, so those presses are instant.
-        if (applied || State::load(&state.store).random_seed.is_none())
-            && let Err(e) = engine.prepare(&setter)
-        {
-            tracing::info!("could not get the next image ready: {e:#}");
+        match cmd.take() {
+            Some(Cmd::Wake) => soon = Some(Instant::now() + Duration::from_secs(5)),
+            Some(Cmd::Screens) => soon = Some(Instant::now() + Duration::from_millis(1500)),
+            Some(c) => run_once(&app, &engine, &setter, c),
+            None => {}
         }
 
-        // Wait for a menu action or the next minute boundary.
+        // Wait for a menu action, a pending system check or the next minute.
         let secs = 60 - u64::from(Local::now().second()).min(59);
-        cmd = match rx.recv_timeout(Duration::from_secs(secs)) {
-            Ok(c) => c,
-            Err(RecvTimeoutError::Timeout) => Cmd::Tick,
+        let mut wait = Duration::from_secs(secs);
+        if let Some(t) = soon {
+            wait = wait.min(t.saturating_duration_since(Instant::now()));
+        }
+        cmd = match rx.recv_timeout(wait) {
+            Ok(c) => Some(c),
+            Err(RecvTimeoutError::Timeout) => {
+                soon = None;
+                Some(Cmd::Tick)
+            }
             Err(RecvTimeoutError::Disconnected) => return,
         };
+    }
+}
+
+/// Handle one Tick/Next/Random.
+fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cmd) {
+    let state = app.state::<AppState>();
+    let (req, busy) = match cmd {
+        Cmd::Next => {
+            let step = match State::load(&state.store).manual.map(|m| m.manual) {
+                Some(Manual::Next { step }) => step + 1,
+                _ => 1,
+            };
+            (Request::Manual(Manual::Next { step }), true)
+        }
+        Cmd::Random => {
+            // Use the seed whose image is already downloaded, if any.
+            let seed = State::load(&state.store)
+                .random_seed
+                .unwrap_or_else(|| Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64);
+            (Request::Manual(Manual::Random { seed }), true)
+        }
+        _ => (Request::Scheduled, false),
+    };
+    set_busy(app, busy);
+    let mut applied = false;
+    let problem = match engine.run(setter, req, &Options::default()) {
+        Ok(Outcome::Applied(_)) => {
+            applied = true;
+            None
+        }
+        Ok(Outcome::Skipped(why)) => {
+            tracing::debug!("{why}");
+            None
+        }
+        Ok(Outcome::Deferred(why)) => {
+            tracing::warn!("{why}");
+            Some("Offline — showing the last image")
+        }
+        Err(e) => {
+            tracing::error!("{e:#}");
+            Some("Couldn't change the wallpaper")
+        }
+    };
+    set_busy(app, false);
+    refresh_now_showing(app, &state.store, problem);
+    // Download the next Next/Random images now, so those presses are instant.
+    if (applied || State::load(&state.store).random_seed.is_none())
+        && let Err(e) = engine.prepare(setter)
+    {
+        tracing::info!("could not get the next image ready: {e:#}");
+    }
+}
+
+/// Wake and screen changes nudge the worker (main thread only).
+#[cfg(not(target_os = "macos"))]
+fn observe_system(_app: &AppHandle) {}
+
+/// Wake and screen changes nudge the worker (main thread only).
+#[cfg(target_os = "macos")]
+fn observe_system(app: &AppHandle) {
+    let tx = app.state::<AppState>().tx.lock().unwrap().clone();
+    let r = wallpaper::observe::observe(move |e| {
+        let _ = tx.send(match e {
+            wallpaper::observe::SystemEvent::Wake => Cmd::Wake,
+            wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
+        });
+    });
+    if let Err(e) = r {
+        tracing::warn!("cannot watch for wake and screen changes: {e}");
+    }
+}
+
+/// Keep the menu's "Launch at login" tick in step.
+pub(crate) fn sync_login_check(app: &AppHandle, on: bool) {
+    if let Some(h) = handles(app) {
+        let _ = h.login.set_checked(on);
     }
 }
 

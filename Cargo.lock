@@ -104,6 +104,7 @@ dependencies = [
  "chrono",
  "display",
  "engine",
+ "imaging",
  "scheduler",
  "serde",
  "serde_json",
@@ -5080,6 +5081,7 @@ dependencies = [
 name = "wallpaper"
 version = "0.0.1"
 dependencies = [
+ "block2",
  "display",
  "objc2",
  "objc2-app-kit",

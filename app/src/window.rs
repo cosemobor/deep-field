@@ -14,14 +14,14 @@ use crate::AppState;
 
 pub const LABEL: &str = "main";
 
-/// Sections of the window ("now", "history", "collection", "settings").
+/// Sections of the window ("collection", "settings").
 pub fn open(app: &AppHandle, view: &str) {
     open_page(app, &format!("index.html?view={view}"), view);
 }
 
 /// First run: Now showing with the welcome banner.
 pub fn open_welcome(app: &AppHandle) {
-    open_page(app, "index.html?view=now&welcome=1", "now");
+    open_page(app, "index.html?view=collection&welcome=1", "collection");
 }
 
 /// The "move me to Applications" page (the app doesn't start otherwise).
@@ -116,6 +116,13 @@ impl Placement {
         if let Ok(json) = serde_json::to_vec(&p) {
             let _ = store::write_atomic(&Self::path(app), &json);
         }
+    }
+}
+
+/// You switched desktop (Space): the window shows that desktop's image.
+pub fn desktop_changed(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = w.emit("desktop-changed", ());
     }
 }
 

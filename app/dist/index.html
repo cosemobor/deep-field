@@ -142,21 +142,6 @@
   @media (prefers-reduced-motion: reduce) { .skeleton .img { animation: none; } }
   .more { text-align: center; color: var(--muted); padding: 18px; font-size: 12px; }
 
-  /* Now showing */
-  .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-  .screen-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; padding: 0; text-align: left; }
-  .screen-card[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--sel); }
-  .screen-card .img { aspect-ratio: 16 / 10; background: var(--soft); }
-  .screen-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .screen-card .meta { padding: 10px 12px 12px; }
-  .screen-card .where { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .screen-card .title { font-weight: 600; margin-top: 2px; }
-  .actions { display: flex; gap: 8px; margin: 16px 0 4px; }
-
-  /* History */
-  .day { margin: 18px 0 8px; font-weight: 600; font-size: 12px; color: var(--muted); }
-  .day:first-child { margin-top: 0; }
-
   /* Settings */
   .settings { max-width: 640px; }
   .group { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -184,6 +169,9 @@
     padding: 16px; display: flex; flex-direction: column; gap: 10px;
   }
   aside .placeholder { color: var(--muted); margin: auto; text-align: center; padding: 20px; }
+  .panelhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+  .panelhead .link { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+  .sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
   .frame { position: relative; margin: 0 auto; border-radius: 8px; overflow: hidden; background: #000; line-height: 0; width: 100%; aspect-ratio: 4 / 3; }
   .frame img { width: 100%; height: 100%; display: block; object-fit: contain; }
   .frame.exact img { object-fit: fill; }
@@ -227,9 +215,6 @@
 <div class="app" id="app" hidden>
   <nav aria-label="Sections">
     <div class="brand">NASA Wallpapers<span>Unofficial</span></div>
-    <button class="nav-item" data-view="now">Now showing</button>
-    <button class="nav-item" data-view="history">History</button>
-
     <h3 id="collHead">Collection</h3>
     <button class="nav-item" data-view="collection" data-cat="">All scenery <span class="count" id="allCount"></span></button>
     <div id="cats" role="group" aria-labelledby="collHead"></div>
@@ -270,31 +255,13 @@
     </header>
 
     <div class="content" id="content">
-      <!-- Now showing -->
-      <section id="v-now" hidden>
-        <div class="welcome" id="welcome" hidden>
-          <strong>You're all set.</strong>
-          <p>Today's image is on your desktop. NASA Wallpapers lives in the menu bar (the ringed planet, top right) for Next and Random; this window has everything else.</p>
-          <p class="muted">It starts when you log in, so macOS may say it "can run in the background". You can turn that off in Settings.</p>
-        </div>
-        <h1>Now showing</h1>
-        <p class="lead">On the desktop you're on. Each desktop (Space) keeps its own wallpaper.</p>
-        <div class="screens" id="nowScreens"></div>
-        <div class="actions">
-          <button class="btn" id="nowNext">Next image</button>
-          <button class="btn" id="nowRandom">Random image</button>
-        </div>
-      </section>
-
-      <!-- History -->
-      <section id="v-history" hidden>
-        <h1>History</h1>
-        <p class="lead">Images shown recently. Choose one to set it again.</p>
-        <div id="historyList"></div>
-      </section>
-
       <!-- Collection and search results -->
       <section id="v-grid" hidden>
+        <div class="welcome" id="welcome" hidden>
+          <strong>You're all set.</strong>
+          <p>Today's image is on your desktop. NASA Wallpapers lives in the menu bar (the ringed planet, top right) for Next and Random. Open this window to browse, crop and set any image.</p>
+          <p class="muted">It starts when you log in, so macOS may say it "can run in the background". You can turn that off in Settings.</p>
+        </div>
         <h1 id="gridTitle"></h1>
         <div class="summary" id="summary" aria-live="polite"></div>
         <div class="grid" id="grid" role="listbox" aria-label="Images"></div>
@@ -355,26 +322,27 @@
   </main>
 
   <aside id="side" aria-label="Selected image">
-    <div class="placeholder" id="placeholder">Choose an image to preview it.</div>
+    <div class="placeholder" id="placeholder">This desktop isn't showing a NASA image yet. Choose one from the collection to preview and set it.</div>
     <div id="detail" hidden style="display: grid; gap: 10px">
+      <div class="panelhead"><span id="pMode">On this desktop</span><button class="link" id="pBack" hidden>Show what's on this desktop</button></div>
       <div class="frame" id="pFrame">
         <img id="pImg" alt="">
         <div class="crop" id="pCrop" tabindex="0" role="slider" aria-label="Part of the image shown on the screen" hidden></div>
       </div>
       <div class="muted small" id="pCropHint" hidden>Drag the frame to choose what shows. <button class="link" id="pCentre">Centre</button></div>
+      <div id="pMapBox">
+        <div class="maprow"><span class="muted">Set on</span><button class="link" id="pAll">All screens</button></div>
+        <div class="map" id="pMap" aria-label="Choose a screen"></div>
+      </div>
+      <button class="primary" id="pSet">Set as wallpaper</button>
+      <div class="setstatus" id="pStatus" role="status">Changes the desktop you're on.</div>
+      <hr class="sep">
       <h2 id="pTitle"></h2>
       <div class="muted" id="pCredit"></div>
       <div class="muted small" id="pSize"></div>
       <ul class="fitlist" id="pFits"></ul>
       <div class="desc" id="pDesc"></div>
-      <a id="pLink">View on NASA's site</a>
-      <div>
-        <div class="maprow"><span class="muted">Set on</span><button class="link" id="pAll">All screens</button></div>
-        <div class="map" id="pMap" aria-label="Choose a screen"></div>
-      </div>
-      <button class="primary" id="pSet">Set as wallpaper</button>
-      <div class="muted small">Changes the desktop you're on.</div>
-      <div class="setstatus" id="pStatus" role="status"></div>
+      <div><a id="pLink">View on NASA's site ↗</a></div>
     </div>
   </aside>
 </div>
@@ -390,7 +358,8 @@
   let view = null;              // settings view model from get_view
   let screens = [];             // [{id,label,width,height,x,y,w,h}]
   let categories = [];          // [{id,name,count}]
-  let section = "now";          // now | history | collection | search | settings
+  let section = "collection";   // collection | search | settings
+  let panelCurrent = true;      // the panel shows this desktop's image (vs. a picked one)
   let category = null;          // collection category (null = all)
   let cards = [];               // cards in the grid (collection or search)
   let nextPage = null, capped = false, loading = false, generation = 0, autoPages = 0;
@@ -454,7 +423,8 @@
     renderScreenOptions();
     await loadSettings();
     renderCategories();
-    show(params.get("view") || "now");
+    show(params.get("view") === "settings" ? "settings" : "collection");
+    loadCurrent();
   }
 
   function renderScreenOptions() {
@@ -475,15 +445,11 @@
       const on = b.dataset.view === name && (name !== "collection" || (b.dataset.cat || null) === category);
       b.setAttribute("aria-current", String(on));
     }
-    $("v-now").hidden = name !== "now";
-    $("v-history").hidden = name !== "history";
     $("v-grid").hidden = !(name === "collection" || name === "search");
     $("v-settings").hidden = name !== "settings";
     $("app").classList.toggle("wide", name === "settings");
     $("side").hidden = name === "settings";
     if (name !== "search") { $("q").value = ""; $("mission").value = ""; }
-    if (name === "now") loadNow();
-    if (name === "history") loadHistory();
     if (name === "collection") loadCollection();
     if (name === "settings") renderSettings();
     $("content").scrollTop = 0;
@@ -608,79 +574,28 @@
     for (const box of $("cats").querySelectorAll("input")) box.checked = view.settings.categories.includes(box.value);
   }
 
-  // ---------- Now showing ----------
-
-  async function loadNow() {
-    let list;
-    try { list = await invoke("now_showing"); } catch (e) { toast(friendly(e), true); return; }
-    $("nowScreens").replaceChildren(...list.map((s) => {
-      const b = document.createElement("button");
-      b.className = "screen-card";
-      const img = document.createElement("div");
-      img.className = "img";
-      if (s.image?.thumb) {
-        const i = document.createElement("img");
-        i.src = s.image.thumb; i.alt = s.image.title;
-        img.append(i);
-      }
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      const where = document.createElement("div");
-      where.className = "where";
-      where.textContent = `${s.label} · ${s.width}×${s.height}`;
-      const t = document.createElement("div");
-      t.className = "title";
-      t.textContent = s.image ? s.image.title : "Not a NASA image";
-      const c = document.createElement("div");
-      c.className = "muted small";
-      c.textContent = s.image ? s.image.credit : "Choose Next image to set one on this desktop.";
-      meta.append(where, t, c);
-      b.append(img, meta);
-      if (s.image) b.addEventListener("click", () => {
-        for (const x of $("nowScreens").children) x.setAttribute("aria-selected", String(x === b));
-        select(asCard(s.image));
-      });
-      else b.disabled = true;
-      return b;
-    }));
-  }
+  // ---------- what this desktop shows ----------
 
   function asCard(i) {
     return { id: i.id, title: i.title, credit: i.credit, page: i.page, thumb: i.thumb, dims: null, fits: null, wide: false, description: null };
   }
 
-  $("nowNext").addEventListener("click", () => { invoke("next_image"); toast("Changing…"); });
-  $("nowRandom").addEventListener("click", () => { invoke("random_image"); toast("Changing…"); });
-
-  // ---------- History ----------
-
-  async function loadHistory() {
+  // Show the image on this desktop (on the chosen screen, else the main one).
+  async function loadCurrent() {
     let list;
-    try { list = await invoke("history_list"); } catch (e) { toast(friendly(e), true); return; }
-    const box = $("historyList");
-    if (!list.length) { box.textContent = "Nothing yet. Images appear here as they're shown."; return; }
-    const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
-    const today = new Date().toDateString();
-    const yesterday = new Date(Date.now() - 864e5).toDateString();
-    const groups = new Map();
-    for (const h of list) {
-      const d = new Date(h.at);
-      const key = d.toDateString() === today ? "Today" : d.toDateString() === yesterday ? "Yesterday" : dayFmt.format(d);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(h);
+    try { list = await invoke("now_showing"); } catch (_) { return; }
+    const s = list.find((x) => x.id === target) || list.find((x) => x.label === "Main screen") || list[0];
+    panelCurrent = true;
+    for (const x of document.querySelectorAll(".card[aria-selected]")) x.removeAttribute("aria-selected");
+    if (s?.image) {
+      const same = selected && selected.id === s.image.id;
+      if (!same) select(asCard(s.image), true);
+      else { selected.current = true; renderDetail(); }
+    } else {
+      selected = null;
+      $("detail").hidden = true;
+      $("placeholder").hidden = false;
     }
-    const out = [];
-    for (const [day, items] of groups) {
-      const h = document.createElement("div");
-      h.className = "day";
-      h.textContent = day;
-      const grid = document.createElement("div");
-      grid.className = "grid";
-      grid.setAttribute("role", "listbox");
-      grid.append(...items.map((it) => cardEl(asCard(it), true)));
-      out.push(h, grid);
-    }
-    box.replaceChildren(...out);
   }
 
   // ---------- grid: collection and search ----------
@@ -841,12 +756,14 @@
 
   // ---------- detail ----------
 
-  function select(c) {
+  function select(c, current = false) {
     selected = c;
+    c.current = current;
+    panelCurrent = current;
     focus = [0.5, 0.5];
     $("placeholder").hidden = true;
     $("detail").hidden = false;
-    $("pStatus").textContent = "";
+    $("pStatus").textContent = "Changes the desktop you're on.";
     $("pStatus").classList.remove("error");
     const img = $("pImg");
     img.alt = c.title;
@@ -857,7 +774,7 @@
     if (urls.length) img.src = urls.shift(); else img.removeAttribute("src");
     renderDetail();
     invoke("library_focus", { id: c.id }).then((f) => { if (selected === c && f) { focus = f; drawCrop(); } });
-    // Size unknown (Now showing, History): look it up for the frame and fit list.
+    // Size unknown (this desktop's image): look it up for the frame and fit list.
     if (!c.dims) {
       invoke("library_dims", { ids: [c.id], screens: sizes() }).then(([r]) => {
         if (selected === c && r?.dims) { c.dims = r.dims; renderDetail(); }
@@ -868,6 +785,9 @@
   function renderDetail() {
     const c = selected;
     if (!c) return;
+    $("pMode").textContent = c.current ? "On this desktop" : "Preview";
+    $("pBack").hidden = c.current;
+    $("pSet").textContent = c.current ? "Apply crop" : "Set as wallpaper";
     $("pTitle").textContent = c.title;
     $("pCredit").textContent = c.credit;
     $("pSize").textContent = c.dims ? `${fmt.format(c.dims[0])} × ${fmt.format(c.dims[1])} pixels` : "";
@@ -887,8 +807,8 @@
   // Screen map: the arrangement, scaled to fit; click a screen to target it.
   function drawMap() {
     const map = $("pMap");
-    if (screens.length <= 1) { map.parentElement.hidden = true; return; }
-    map.parentElement.hidden = false;
+    if (screens.length <= 1) { $("pMapBox").hidden = true; return; }
+    $("pMapBox").hidden = false;
     const minX = Math.min(...screens.map((s) => s.x)), minY = Math.min(...screens.map((s) => s.y));
     const maxX = Math.max(...screens.map((s) => s.x + s.w)), maxY = Math.max(...screens.map((s) => s.y + s.h));
     const W = map.clientWidth || 300, H = 70;
@@ -903,13 +823,17 @@
       b.textContent = s.label.replace("Main screen", "Main");
       b.title = `${s.label} (${s.width}×${s.height})`;
       b.setAttribute("aria-pressed", String(target === s.id));
-      b.addEventListener("click", () => { target = target === s.id ? "" : s.id; drawMap(); drawCrop(); });
+      b.addEventListener("click", () => {
+        target = target === s.id ? "" : s.id;
+        if (panelCurrent) loadCurrent(); else { drawMap(); drawCrop(); }
+      });
       return b;
     }));
     $("pAll").setAttribute("aria-pressed", String(!target));
     $("pAll").style.fontWeight = target ? "400" : "600";
   }
-  $("pAll").addEventListener("click", () => { target = ""; drawMap(); drawCrop(); });
+  $("pAll").addEventListener("click", () => { target = ""; if (panelCurrent) loadCurrent(); else { drawMap(); drawCrop(); } });
+  $("pBack").addEventListener("click", loadCurrent);
 
   function frameScreen() {
     return screens.find((s) => s.id === target) || screens.find((s) => s.label === "Main screen") || screens[0];
@@ -986,7 +910,7 @@
       await invoke("library_set", { id: selected.id, monitor: target || null, focus: centred ? null : focus });
       st.textContent = "Set. It stays until the next scheduled change.";
       toast("Wallpaper set");
-      if (section === "now") loadNow();
+      loadCurrent();
     } catch (e) {
       st.classList.add("error");
       st.textContent = friendly(e);
@@ -1004,9 +928,9 @@
 
   document.addEventListener("keydown", (e) => {
     const typingInField = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
-    if (e.metaKey && ["1", "2", "3", "4"].includes(e.key)) {
+    if (e.metaKey && ["1", "2"].includes(e.key)) {
       e.preventDefault();
-      show(["now", "history", "collection", "settings"][+e.key - 1]);
+      show(e.key === "1" ? "collection" : "settings");
       return;
     }
     if (e.metaKey && e.key === "f") { e.preventDefault(); $("q").focus(); return; }
@@ -1034,17 +958,18 @@
     clearTimeout(changeTimer);
     changeTimer = setTimeout(async () => {
       await loadSettings();
-      if (section === "now") loadNow();
-      if (section === "history") loadHistory();
+      if (panelCurrent) loadCurrent();
     }, 150);
   });
+  // Switched desktop: show what this one has.
+  listen("desktop-changed", () => loadCurrent());
   window.addEventListener("focus", async () => {
     const now = await invoke("library_screens");
     if (JSON.stringify(now) !== JSON.stringify(screens)) {
       screens = now;
       renderScreenOptions();
       refilter();
-      if (section === "now") loadNow();
+      if (panelCurrent) loadCurrent();
     }
   });
 

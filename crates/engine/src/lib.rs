@@ -153,8 +153,9 @@ pub fn settings_fingerprint(s: &Settings) -> String {
     h[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// How many past images History lists (and keeps thumbnails for).
-pub const HISTORY_LEN: usize = 200;
+/// Thumbnails are kept for this many recent images (the window previews
+/// whatever a desktop shows, which may be a few changes old).
+const THUMBS_KEPT: usize = 12;
 
 /// How many catalogue steps to try before giving up on a job.
 const MAX_TRIES: usize = 8;
@@ -777,12 +778,12 @@ impl Engine {
             self.store.prune_renders(&keep, 0, Duration::ZERO)?;
             let _ = std::fs::remove_dir(&renders); // only succeeds when empty
         }
-        // Thumbnails only for what History lists.
+        // Thumbnails only for recent images.
         let mut ids: Vec<String> = Vec::new();
         for e in history.iter().rev() {
             if !ids.contains(&e.image_id) {
                 ids.push(e.image_id.clone());
-                if ids.len() == HISTORY_LEN {
+                if ids.len() == THUMBS_KEPT {
                     break;
                 }
             }

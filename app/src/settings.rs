@@ -1,4 +1,4 @@
-//! Commands for the main window's settings, Now showing and History.
+//! Commands for the main window: settings, and what each screen shows.
 //!
 //! The synchronous commands run on the main thread, where AppKit calls
 //! (reading the screens and what each one shows) are allowed.
@@ -299,39 +299,6 @@ pub fn now_showing(app: AppHandle) -> Vec<ScreenShowing> {
             }
         })
         .collect()
-}
-
-#[derive(Debug, Serialize)]
-pub struct HistoryItem {
-    #[serde(flatten)]
-    image: ImageInfo,
-    /// When it was last shown (RFC 3339).
-    at: String,
-}
-
-/// Images shown recently, newest first, each listed once.
-#[tauri::command]
-pub fn history_list(app: AppHandle) -> Vec<HistoryItem> {
-    let state = app.state::<AppState>();
-    let history = state.store.history().unwrap_or_default();
-    let mut seen: Vec<&str> = Vec::new();
-    let mut out = Vec::new();
-    for e in history.iter().rev() {
-        if seen.contains(&e.image_id.as_str()) {
-            continue;
-        }
-        seen.push(&e.image_id);
-        if let Some(image) = image_info(&state.store, &e.image_id) {
-            out.push(HistoryItem {
-                image,
-                at: e.applied_at.to_rfc3339(),
-            });
-        }
-        if out.len() == engine::HISTORY_LEN {
-            break;
-        }
-    }
-    out
 }
 
 #[tauri::command]

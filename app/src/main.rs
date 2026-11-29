@@ -92,14 +92,9 @@ fn main() {
     let rx = Arc::new(Mutex::new(Some(rx)));
 
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // Opened again while running: show the window.
-            let view = if args.iter().any(|a| a == "--library") {
-                "collection"
-            } else {
-                "now"
-            };
-            window::open(app, view);
+            window::open(app, "collection");
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -121,7 +116,6 @@ fn main() {
             settings::open_link,
             settings::quit_app,
             settings::now_showing,
-            settings::history_list,
             settings::next_image,
             settings::random_image,
             settings::check_updates,
@@ -300,10 +294,10 @@ fn on_menu(app: &AppHandle, id: &str) {
         let _ = state.tx.lock().unwrap().send(c);
     };
     match id {
-        "now" => window::open(app, "now"),
+        "now" => window::open(app, "collection"),
         "next" => send(Cmd::Next),
         "random" => send(Cmd::Random),
-        "open" => window::open(app, "now"),
+        "open" => window::open(app, "collection"),
         "update" => updater::clicked(app),
         "quit" => app.exit(0),
         other => {
@@ -377,7 +371,10 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         match cmd.take() {
             Some(Cmd::Wake) => soon = Some(Instant::now() + Duration::from_secs(5)),
             Some(Cmd::Screens) => soon = Some(Instant::now() + Duration::from_millis(1500)),
-            Some(Cmd::Refresh) => refresh_now_showing(&app, &setter, None),
+            Some(Cmd::Refresh) => {
+                refresh_now_showing(&app, &setter, None);
+                window::desktop_changed(&app);
+            }
             Some(c) => run_once(&app, &engine, &setter, c),
             None => {}
         }

@@ -47,6 +47,8 @@ pub(crate) enum Cmd {
     Wake,
     /// Screens were added, removed or rearranged: check once they settle.
     Screens,
+    /// Switched desktop (Space): update what the menu says is showing.
+    Refresh,
 }
 
 /// Menu items that change at runtime. Cheap to clone (shared handles).
@@ -471,7 +473,7 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         }
     };
     let setter = MainThreadSetter { app: app.clone() };
-    refresh_now_showing(&app, &state.store, None);
+    refresh_now_showing(&app, &setter, None);
     let mut cmd = Some(Cmd::Tick); // check right away at launch
     // A check due soon after a system event.
     let mut soon: Option<Instant> = None;
@@ -479,6 +481,7 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         match cmd.take() {
             Some(Cmd::Wake) => soon = Some(Instant::now() + Duration::from_secs(5)),
             Some(Cmd::Screens) => soon = Some(Instant::now() + Duration::from_millis(1500)),
+            Some(Cmd::Refresh) => refresh_now_showing(&app, &setter, None),
             Some(c) => run_once(&app, &engine, &setter, c),
             None => {}
         }
@@ -557,7 +560,7 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
         let _ = r.send(result);
     }
     set_busy(app, false);
-    refresh_now_showing(app, &state.store, problem);
+    refresh_now_showing(app, setter, problem);
     // Download the next Next/Random images now, so those presses are instant.
     if (applied || State::load(&state.store).random_seed.is_none())
         && let Err(e) = engine.prepare(setter)
@@ -578,6 +581,7 @@ fn observe_system(app: &AppHandle) {
         let _ = tx.send(match e {
             wallpaper::observe::SystemEvent::Wake => Cmd::Wake,
             wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
+            wallpaper::observe::SystemEvent::SpaceChanged => Cmd::Refresh,
         });
     });
     if let Err(e) = r {
@@ -610,16 +614,26 @@ fn set_busy(app: &AppHandle, busy: bool) {
 }
 
 /// Update "Now showing" and "About this image" from the last change.
-fn refresh_now_showing(app: &AppHandle, store: &Store, problem: Option<&str>) {
+fn refresh_now_showing(app: &AppHandle, setter: &MainThreadSetter, problem: Option<&str>) {
     let state = app.state::<AppState>();
+    let store = &state.store;
     let history = store.history().unwrap_or_default();
-    let last = history.last().map(|e| e.applied_at);
-    let credits: Vec<sources::Credit> = history
+    // What this desktop (Space) actually shows, screen by screen.
+    let current: Vec<PathBuf> = setter
+        .layout()
+        .map(|l| {
+            l.ranked()
+                .into_iter()
+                .filter_map(|m| setter.current(&m.id).ok().flatten())
+                .collect()
+        })
+        .unwrap_or_default();
+    let credits: Vec<sources::Credit> = engine::images_showing(&history, &current)
         .iter()
-        .filter(|e| Some(e.applied_at) == last)
-        .filter_map(|e| store.credit(&e.image_id).ok().flatten())
+        .filter_map(|id| store.credit(id).ok().flatten())
         .collect();
     let text = match (credits.first(), problem) {
+        (_, Some(p)) => p.to_owned(),
         (Some(c), None) => {
             let more = if credits.len() > 1 {
                 format!(" (+{} more)", credits.len() - 1)
@@ -628,8 +642,8 @@ fn refresh_now_showing(app: &AppHandle, store: &Store, problem: Option<&str>) {
             };
             menu_text(&format!("{} — {}{more}", c.title, c.credit))
         }
-        (_, Some(p)) => p.to_owned(),
-        (None, None) => "Fetching today's image…".to_owned(),
+        (None, None) if history.is_empty() => "Fetching today's image…".to_owned(),
+        (None, None) => "This desktop isn't showing a NASA image".to_owned(),
     };
     *state.about_url.lock().unwrap() = credits.first().map(|c| c.source_url.to_string());
     if let Some(h) = handles(app) {

@@ -407,3 +407,27 @@ fn changing_frequency_waits_for_the_next_change() {
     assert_eq!(a.frequency, Some(Frequency::Hourly));
     assert_eq!(a.slot, Slot::now(Frequency::Hourly).map(|s| s.id()));
 }
+
+#[test]
+fn images_showing_follows_the_files_on_this_desktop() {
+    let entry = |id: &str, path: &str| HistoryEntry {
+        applied_at: Utc::now(),
+        slot: None,
+        image_id: id.into(),
+        renders: vec![store::AppliedRender {
+            monitor: "M".into(),
+            path: PathBuf::from(path),
+        }],
+    };
+    let history = vec![entry("OLD", "/a/old.jpg"), entry("NEW", "/a/new.jpg")];
+    // Desktop 2 still shows the older image: report that, not the newest.
+    assert_eq!(
+        images_showing(&history, &[PathBuf::from("/a/old.jpg")]),
+        vec!["OLD"]
+    );
+    // A wallpaper we didn't set.
+    assert!(images_showing(&history, &[PathBuf::from("/Users/x/beach.heic")]).is_empty());
+    // Two screens with the same image: listed once.
+    let both = [PathBuf::from("/a/new.jpg"), PathBuf::from("/a/new.jpg")];
+    assert_eq!(images_showing(&history, &both), vec!["NEW"]);
+}

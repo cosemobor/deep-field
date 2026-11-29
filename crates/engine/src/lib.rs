@@ -1031,6 +1031,25 @@ fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
     }
 }
 
+/// Which of our images are showing, given the files macOS reports for each
+/// screen of the current desktop (in screen order, without repeats).
+/// Files we didn't set are ignored.
+pub fn images_showing(history: &[HistoryEntry], current: &[PathBuf]) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for path in current {
+        let hit = history
+            .iter()
+            .rev()
+            .find(|e| e.renders.iter().any(|r| same_file(&r.path, path)));
+        if let Some(e) = hit
+            && !ids.contains(&e.image_id)
+        {
+            ids.push(e.image_id.clone());
+        }
+    }
+    ids
+}
+
 pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
 }

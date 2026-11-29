@@ -155,7 +155,8 @@ pub fn settings_fingerprint(s: &Settings) -> String {
 
 /// How many catalogue steps to try before giving up on a job.
 const MAX_TRIES: usize = 8;
-/// Originals kept from recent changes (other desktops may still show them).
+/// Originals kept from recent changes: other desktops (Spaces) may still
+/// show them, and deleting one would blank that desktop.
 const KEEP_RECENT_ROUNDS: usize = 3;
 
 pub struct Engine {
@@ -904,7 +905,7 @@ impl Engine {
         st: &mut State,
     ) {
         let depth = match settings.frequency {
-            Frequency::Daily => settings.queue_depth.min(2),
+            Frequency::Daily => settings.queue_depth.min(1),
             _ => settings.queue_depth,
         };
         if depth == 0 {

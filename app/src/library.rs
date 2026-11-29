@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sources::image_library::{self, API, MAX_RESULTS};
-use sources::{Http, Rights, SourceError};
+use sources::scenery;
+use sources::{Http, SourceError};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::Semaphore;
 use url::Url;
@@ -20,7 +21,15 @@ use url::Url;
 use crate::{AppState, Cmd};
 
 const LABEL: &str = "library";
-const PAGE_SIZE: u32 = 60;
+const PAGE_SIZE: u32 = 100;
+/// A search call returns once it has this many images to show...
+const WANT: usize = 12;
+/// ...or has read this many pages (so one call is at most 3 requests).
+const MAX_PAGES_PER_CALL: u32 = 3;
+/// Space requests to the NASA API at least this far apart.
+const MIN_SPACING: Duration = Duration::from_millis(250);
+/// Search responses remembered for the session (back/forward, re-typing).
+const CACHE_PAGES: usize = 60;
 /// Most images whose size isn't in the search result are looked up at once.
 const MAX_DIMS_BATCH: usize = 24;
 
@@ -30,6 +39,9 @@ pub struct LibraryState {
     /// nasa_id -> pixel size (None: unknown even after looking it up).
     dims: Mutex<HashMap<String, Option<(u32, u32)>>>,
     lookups: Semaphore,
+    /// One search request at a time, spaced out (polite to the API).
+    pacing: tokio::sync::Mutex<Option<std::time::Instant>>,
+    pages: Mutex<Vec<(String, std::sync::Arc<image_library::SearchPage>)>>,
 }
 
 impl LibraryState {
@@ -38,6 +50,8 @@ impl LibraryState {
             http: Http::new()?,
             dims: Mutex::new(HashMap::new()),
             lookups: Semaphore::new(3),
+            pacing: tokio::sync::Mutex::new(None),
+            pages: Mutex::new(Vec::new()),
         })
     }
 }
@@ -70,7 +84,6 @@ pub struct Card {
     id: String,
     title: String,
     credit: String,
-    third_party: bool,
     description: Option<String>,
     dims: Option<(u32, u32)>,
     /// Fills every screen without enlarging (None: size unknown yet).
@@ -116,7 +129,6 @@ fn card(
     screens: &[(u32, u32)],
 ) -> Card {
     Card {
-        third_party: Rights::from_credit(&credit) != Rights::NasaPublicDomain,
         fits: fits(dims, screens),
         wide: dims.is_some_and(|(w, h)| h > 0 && f64::from(w) / f64::from(h) >= 2.3),
         page: image_library::page_url(&id).to_string(),
@@ -219,88 +231,188 @@ pub fn library_collection(
     }
 }
 
-/// One page of NASA Image Library search results.
+#[derive(Debug, Serialize)]
+pub struct MissionInfo {
+    id: &'static str,
+    label: &'static str,
+}
+
+#[tauri::command]
+pub fn library_missions() -> Vec<MissionInfo> {
+    scenery::MISSIONS
+        .iter()
+        .map(|m| MissionInfo {
+            id: m.id,
+            label: m.label,
+        })
+        .collect()
+}
+
+#[derive(Debug, Serialize)]
+pub struct SearchResults {
+    cards: Vec<Card>,
+    /// Matches in NASA's library before our filters.
+    total: u64,
+    /// Pass back as `page` to continue; None when there is no more.
+    next_page: Option<u32>,
+    /// Reached the API's 10,000-result limit: refine the search.
+    capped: bool,
+}
+
+impl LibraryState {
+    /// One results page, from the session cache or the API (paced).
+    async fn page(
+        &self,
+        url: &Url,
+    ) -> Result<std::sync::Arc<image_library::SearchPage>, SourceError> {
+        let key = url.to_string();
+        if let Some((_, p)) = self.pages.lock().unwrap().iter().find(|(k, _)| *k == key) {
+            return Ok(p.clone());
+        }
+        let text = {
+            let mut last = self.pacing.lock().await;
+            if let Some(t) = *last {
+                let wait = MIN_SPACING.saturating_sub(t.elapsed());
+                if !wait.is_zero() {
+                    tokio::time::sleep(wait).await;
+                }
+            }
+            let r = self.http.get_text(url).await;
+            *last = Some(std::time::Instant::now());
+            r?
+        };
+        let page = std::sync::Arc::new(image_library::parse_search(&text)?);
+        let mut pages = self.pages.lock().unwrap();
+        if pages.len() >= CACHE_PAGES {
+            pages.remove(0);
+        }
+        pages.push((key, page.clone()));
+        Ok(page)
+    }
+
+    async fn dims_of(&self, id: &str) -> Option<(u32, u32)> {
+        if let Some(d) = self.dims.lock().unwrap().get(id).copied() {
+            return d;
+        }
+        let _permit = self.lookups.acquire().await.ok();
+        let d = lookup_dims(&self.http, id).await;
+        self.dims.lock().unwrap().insert(id.to_owned(), d);
+        d
+    }
+}
+
+/// Search NASA's library for natural scenery (people, hardware and events
+/// are filtered out). With `sharp_only`, only images that fill every screen
+/// without enlarging are returned; pages are read until there are enough.
 #[tauri::command]
 pub async fn library_search(
     lib: State<'_, LibraryState>,
     query: String,
+    mission: Option<String>,
     page: u32,
     screens: Vec<(u32, u32)>,
-) -> Result<Results, String> {
-    let page = page.max(1);
-    let q = query.trim();
-    tracing::debug!("library: search {q:?} page {page}");
-    if q.is_empty() {
-        return Ok(Results {
-            cards: Vec::new(),
-            total: 0,
-            has_more: false,
-            capped: false,
-        });
-    }
-    // Never ask for results past the cap (the API answers 400).
-    if (page - 1) * PAGE_SIZE >= MAX_RESULTS {
-        return Ok(Results {
-            cards: Vec::new(),
-            total: u64::from(MAX_RESULTS),
-            has_more: false,
-            capped: true,
-        });
-    }
-    let url = Url::parse_with_params(
-        &format!("{API}/search"),
-        [
-            ("q", q),
-            ("media_type", "image"),
-            ("page", &page.to_string()),
-            ("page_size", &PAGE_SIZE.to_string()),
-        ],
-    )
-    .map_err(|e| e.to_string())?;
-    let text = lib.http.get_text(&url).await.map_err(|e| e.to_string())?;
-    let parsed = match image_library::parse_search(&text) {
-        Ok(p) => p,
-        Err(SourceError::Api(reason)) if reason.contains("Maximum") => {
-            return Ok(Results {
-                cards: Vec::new(),
-                total: u64::from(MAX_RESULTS),
-                has_more: false,
-                capped: true,
-            });
-        }
-        Err(e) => return Err(e.to_string()),
+    sharp_only: bool,
+) -> Result<SearchResults, String> {
+    search(&lib, &query, mission.as_deref(), page, &screens, sharp_only).await
+}
+
+async fn search(
+    lib: &LibraryState,
+    query: &str,
+    mission: Option<&str>,
+    page: u32,
+    screens: &[(u32, u32)],
+    sharp_only: bool,
+) -> Result<SearchResults, String> {
+    let words = [
+        query.trim(),
+        mission.and_then(scenery::mission).map_or("", |m| m.query),
+    ]
+    .join(" ");
+    let q = words.trim();
+    tracing::debug!("library: search {q:?} from page {page}");
+    let mut out = SearchResults {
+        cards: Vec::new(),
+        total: 0,
+        next_page: None,
+        capped: false,
     };
-    let seen = u64::from(page * PAGE_SIZE);
-    let reachable = parsed.total_hits.min(u64::from(MAX_RESULTS));
-    {
-        let mut cache = lib.dims.lock().unwrap();
-        for it in &parsed.items {
-            if let Some(d) = it.dims {
-                cache.insert(it.nasa_id.clone(), Some(d));
+    if q.is_empty() {
+        return Ok(out);
+    }
+    let mut p = page.max(1);
+    for _ in 0..MAX_PAGES_PER_CALL {
+        // Never ask past the cap (the API answers 400).
+        if (p - 1) * PAGE_SIZE >= MAX_RESULTS {
+            out.capped = true;
+            out.next_page = None;
+            break;
+        }
+        let url = Url::parse_with_params(
+            &format!("{API}/search"),
+            [
+                ("q", q),
+                ("media_type", "image"),
+                ("page", &p.to_string()),
+                ("page_size", &PAGE_SIZE.to_string()),
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        let parsed = match lib.page(&url).await {
+            Ok(x) => x,
+            Err(SourceError::Api(reason)) if reason.contains("Maximum") => {
+                out.capped = true;
+                out.next_page = None;
+                break;
+            }
+            Err(e) if out.cards.is_empty() => return Err(e.to_string()),
+            Err(_) => break, // show what we have; Load more can retry
+        };
+        out.total = parsed.total_hits;
+        let scenic: Vec<&image_library::SearchItem> = parsed
+            .items
+            .iter()
+            .filter(|it| {
+                scenery::from_scenery_source(it.center.as_deref(), &it.title, &it.keywords)
+                    && scenery::is_scenery(&it.title, &it.keywords)
+            })
+            .collect();
+        // Sizes missing from the results are looked up (3 at a time).
+        let dims = futures_util::future::join_all(scenic.iter().map(|it| async {
+            match it.dims {
+                Some(d) => Some(d),
+                None if sharp_only => lib.dims_of(&it.nasa_id).await,
+                None => None,
+            }
+        }))
+        .await;
+        for (it, d) in scenic.into_iter().zip(dims) {
+            let c = card(
+                it.nasa_id.clone(),
+                scenery::tidy_title(&it.title),
+                it.credit.clone(),
+                it.description.clone(),
+                d,
+                it.thumb.as_ref().map(|u| u.to_string()),
+                screens,
+            );
+            if !sharp_only || c.fits == Some(true) {
+                out.cards.push(c);
             }
         }
+        let reachable = parsed.total_hits.min(u64::from(MAX_RESULTS));
+        let more = u64::from(p * PAGE_SIZE) < reachable;
+        p += 1;
+        out.next_page = more.then_some(p);
+        if !more {
+            out.capped = parsed.total_hits > u64::from(MAX_RESULTS);
+            break;
+        }
+        if out.cards.len() >= WANT {
+            break;
+        }
     }
-    let cards = parsed
-        .items
-        .into_iter()
-        .map(|it| {
-            card(
-                it.nasa_id,
-                it.title,
-                it.credit,
-                it.description,
-                it.dims,
-                it.thumb.map(|u| u.to_string()),
-                &screens,
-            )
-        })
-        .collect();
-    Ok(Results {
-        cards,
-        total: parsed.total_hits,
-        has_more: seen < reachable,
-        capped: seen >= reachable && parsed.total_hits > u64::from(MAX_RESULTS),
-    })
+    Ok(out)
 }
 
 #[derive(Debug, Serialize)]
@@ -322,16 +434,7 @@ pub async fn library_dims(
     let lib = &*lib;
     let screens = &screens;
     let lookups = ids.into_iter().take(MAX_DIMS_BATCH).map(|id| async move {
-        let cached = lib.dims.lock().unwrap().get(&id).copied();
-        let dims = match cached {
-            Some(d) => d,
-            None => {
-                let _permit = lib.lookups.acquire().await.ok();
-                let d = lookup_dims(&lib.http, &id).await;
-                lib.dims.lock().unwrap().insert(id.clone(), d);
-                d
-            }
-        };
+        let dims = lib.dims_of(&id).await;
         DimsResult {
             fits: fits(dims, screens),
             wide: dims.is_some_and(|(w, h)| h > 0 && f64::from(w) / f64::from(h) >= 2.3),
@@ -382,38 +485,33 @@ mod tests {
     /// Live check against images-api.nasa.gov: `cargo test -p app -- --ignored`.
     #[test]
     #[ignore = "network"]
-    fn live_search_and_size_lookup() {
+    fn live_scenery_search() {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
         let lib = LibraryState::new().unwrap();
+        let mbp = [(3456, 2234)];
         rt.block_on(async {
-            let url = Url::parse_with_params(
-                &format!("{API}/search"),
-                [
-                    ("q", "saturn rings"),
-                    ("media_type", "image"),
-                    ("page_size", "60"),
-                ],
-            )
-            .unwrap();
-            let page =
-                image_library::parse_search(&lib.http.get_text(&url).await.unwrap()).unwrap();
-            let with = page.items.iter().filter(|i| i.dims.is_some()).count();
-            println!(
-                "{} hits, {} items, {with} with sizes",
-                page.total_hits,
-                page.items.len()
-            );
-            assert!(page.items.len() > 10);
-            let missing = page
-                .items
-                .iter()
-                .find(|i| i.dims.is_none())
-                .map(|i| i.nasa_id.clone());
-            if let Some(id) = missing {
-                println!("{id}: {:?}", lookup_dims(&lib.http, &id).await);
+            for (q, m) in [
+                ("saturn", None),
+                ("", Some("hubble")),
+                ("aurora", None),
+                ("", Some("artemis")),
+            ] {
+                let t = std::time::Instant::now();
+                let r = search(&lib, q, m, 1, &mbp, true).await.unwrap();
+                println!(
+                    "{q:?} {m:?}: {} sharp scenery of {} hits, next {:?}, {:?}",
+                    r.cards.len(),
+                    r.total,
+                    r.next_page,
+                    t.elapsed()
+                );
+                for c in r.cards.iter().take(6) {
+                    println!("    {} | {} | {:?}", c.id, c.title, c.dims);
+                }
+                assert!(r.cards.iter().all(|c| c.fits == Some(true)));
             }
         });
     }
@@ -446,6 +544,6 @@ mod tests {
             None,
             &[uw],
         );
-        assert!(c.wide && c.third_party && c.fits == Some(true));
+        assert!(c.wide && c.fits == Some(true));
     }
 }

@@ -123,6 +123,7 @@ fn main() {
             library::library_categories,
             library::library_collection,
             library::library_search,
+            library::library_missions,
             library::library_dims,
             library::library_set,
         ])

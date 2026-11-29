@@ -102,7 +102,7 @@ impl Default for Settings {
             fit: FitMode::Auto,
             crop_position: 0.5,
             cache_limit_mb: 2000,
-            queue_depth: 3,
+            queue_depth: 1,
             apod_api_key: None,
         }
     }

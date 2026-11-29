@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 /// Keep at least this many of the newest copies (other desktops may still be
-/// showing recent images).
-pub const KEEP_NEWEST: usize = 6;
-/// Never delete a copy younger than this.
-pub const MIN_AGE: Duration = Duration::from_secs(3 * 3600);
+/// showing recent images; macOS rebuilds any other copy it needs).
+pub const KEEP_NEWEST: usize = 3;
+/// Never delete a copy younger than this (macOS may still be writing it).
+pub const MIN_AGE: Duration = Duration::from_secs(10 * 60);
 
 /// The per-user cache of images set from files, if this is macOS.
 pub fn dir() -> Option<PathBuf> {

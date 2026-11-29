@@ -61,6 +61,7 @@ pub(crate) struct Handles {
     next: MenuItem<Wry>,
     random: MenuItem<Wry>,
     freq: Vec<(Frequency, CheckMenuItem<Wry>)>,
+    freq_menu: Submenu<Wry>,
     /// Added above Quit only when an update is available.
     update: MenuItem<Wry>,
 }
@@ -220,7 +221,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let now = MenuItem::with_id(app, "now", "Fetching today's image…", false, None::<&str>)?;
     let next = MenuItem::with_id(app, "next", "Next image", true, None::<&str>)?;
     let random = MenuItem::with_id(app, "random", "Random image", true, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open NASA Wallpapers…", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Browse images…", true, None::<&str>)?;
 
     let freq_items = [
         (Frequency::Off, "Off (manual only)"),
@@ -242,7 +243,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     let freq_menu = Submenu::with_items(
         app,
-        "Change wallpaper",
+        freq_label(settings.frequency),
         true,
         &freq
             .iter()
@@ -259,8 +260,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &now,
             &next,
             &random,
-            &sep()?,
             &open,
+            &sep()?,
             &freq_menu,
             &sep()?,
             &quit,
@@ -283,6 +284,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         next,
         random,
         freq,
+        freq_menu,
         update,
     });
     Ok(())
@@ -324,9 +326,20 @@ pub(crate) fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settin
         for (v, item) in &h.freq {
             let _ = item.set_checked(*v == s.frequency);
         }
+        let _ = h.freq_menu.set_text(freq_label(s.frequency));
     }
     window::changed(app);
     let _ = state.tx.lock().unwrap().send(Cmd::Tick);
+}
+
+/// The automatic-change submenu's title, showing the current setting.
+fn freq_label(f: Frequency) -> &'static str {
+    match f {
+        Frequency::Off => "Automatic change: Off",
+        Frequency::Hourly => "Automatic change: Hourly",
+        Frequency::Every3h => "Automatic change: Every 3 hours",
+        Frequency::Daily => "Automatic change: Daily",
+    }
 }
 
 fn enum_id<T: serde::Serialize>(v: &T) -> String {

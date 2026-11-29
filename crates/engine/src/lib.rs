@@ -213,9 +213,7 @@ impl Engine {
         let slot = Slot::now(settings.frequency);
         let slot_id = slot.map(|s| s.id());
         // `today`, Next and friends still work with updates off: use today's date.
-        let ordinal = slot
-            .or_else(|| Slot::now(Frequency::Daily))
-            .map_or(0, |s| s.ordinal);
+        let ordinal = pick_ordinal(slot);
         let daily_like = matches!(settings.frequency, Frequency::Daily | Frequency::Off);
 
         let mut st = State::load(&self.store);
@@ -415,26 +413,17 @@ impl Engine {
         let mut fallback: Option<&Item> = None;
         let mut downloads = 0;
         for k in 0..order.len() {
-            let item: &Item = match random {
-                Some(seed) => {
-                    let i = (seed as usize)
-                        .wrapping_add(job.rank * 7919)
-                        .wrapping_add(k)
-                        % order.len();
-                    order[i]
-                }
-                None => {
-                    match catalogue.pick(
-                        &ctx.settings.categories,
-                        ctx.ordinal,
-                        job.rank,
-                        job.count,
-                        base_step * job.count + k,
-                    ) {
-                        Some(i) => i,
-                        None => break,
-                    }
-                }
+            let Some(item) = item_at(
+                catalogue,
+                &order,
+                ctx.settings,
+                ctx.ordinal,
+                job,
+                base_step,
+                random,
+                k,
+            ) else {
+                break;
             };
             if used.contains(&item.nasa_id) {
                 continue;
@@ -497,6 +486,7 @@ impl Engine {
         if let Some(q) = st
             .queue
             .iter()
+            .chain(&st.ready)
             .find(|q| q.id == item.nasa_id && q.path.exists())
         {
             return Ok(Ready {
@@ -657,7 +647,7 @@ impl Engine {
             }
             keep.extend(e.renders.iter().map(|r| r.path.clone()));
         }
-        keep.extend(st.queue.iter().map(|q| q.path.clone()));
+        keep.extend(st.queue.iter().chain(&st.ready).map(|q| q.path.clone()));
         self.store.prune_originals(&keep)?;
         if chosen.iter().any(|(j, _)| j.span) {
             let in_use: Vec<PathBuf> = keep.clone();
@@ -675,6 +665,107 @@ impl Engine {
             );
         }
         Ok(())
+    }
+
+    /// Download what the next Next and Random presses will show, so they
+    /// apply instantly. Best effort: call after `run`, off the UI's critical
+    /// path. Holds the lock while downloading.
+    pub fn prepare(&self, setter: &dyn WallpaperSetter) -> Result<()> {
+        let Some(_lock) = state::try_lock(&self.store)? else {
+            return Ok(());
+        };
+        let settings = self.store.settings()?;
+        let layout = setter.layout()?;
+        if layout.monitors.is_empty() {
+            return Ok(());
+        }
+        let slot = Slot::now(settings.frequency);
+        let slot_id = slot.map(|s| s.id());
+        let ordinal = pick_ordinal(slot);
+        let mut st = State::load(&self.store);
+        let next_step = match st.manual.as_ref().filter(|m| m.slot == slot_id) {
+            Some(state::ManualFor {
+                manual: Manual::Next { step },
+                ..
+            }) => step + 1,
+            _ => 1,
+        };
+        let seed = Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
+        let catalogue = self.catalogue();
+        let order = catalogue.order(&settings.categories);
+        let jobs = jobs(&layout, settings.monitor_mode);
+        let plan = |base_step: usize, random: Option<u64>| -> Vec<(usize, Item)> {
+            let mut used: Vec<&str> = Vec::new();
+            let mut out = Vec::new();
+            for job in &jobs {
+                let targets = targets(job, &layout);
+                let found = (0..order.len())
+                    .map_while(|k| {
+                        item_at(
+                            &catalogue, &order, &settings, ordinal, job, base_step, random, k,
+                        )
+                    })
+                    .find(|i| {
+                        !used.contains(&i.nasa_id.as_str()) && suits((i.width, i.height), &targets)
+                    });
+                if let Some(i) = found {
+                    used.push(&i.nasa_id);
+                    out.push((job.rank, i.clone()));
+                }
+            }
+            out
+        };
+        let wanted: Vec<(usize, Item)> = plan(next_step, None)
+            .into_iter()
+            .chain(plan(0, Some(seed)))
+            .collect();
+
+        let mut ready = Vec::new();
+        let mut missing = Vec::new();
+        for (rank, item) in wanted {
+            match st
+                .queue
+                .iter()
+                .chain(&st.ready)
+                .find(|q| q.id == item.nasa_id && q.path.exists())
+            {
+                Some(q) => ready.push(state::Queued { rank, ..q.clone() }),
+                None => missing.push((rank, item)),
+            }
+        }
+        // Both downloads at once: the Next and Random images.
+        let fetched = self.rt.block_on(async {
+            let tasks = missing.iter().map(|(rank, item)| async move {
+                let c = fetch::library_candidate(
+                    &self.http,
+                    &item.nasa_id,
+                    Some((&item.title, &item.credit)),
+                    Some((item.width, item.height)),
+                    SourceKind::Catalogue,
+                )
+                .await?;
+                let r = fetch::download(&self.http, &self.store, &c).await?;
+                anyhow::Ok((*rank, r))
+            });
+            futures_util::future::join_all(tasks).await
+        });
+        for f in fetched {
+            match f {
+                Ok((rank, r)) => ready.push(state::Queued {
+                    frequency: settings.frequency,
+                    slot: 0,
+                    rank,
+                    id: r.id,
+                    credit: r.credit,
+                    path: r.path,
+                    dims: r.dims,
+                }),
+                Err(e) => tracing::info!("could not get the next image ready: {e:#}"),
+            }
+        }
+        st.ready = ready;
+        st.random_seed = Some(seed);
+        st.save(&self.store)
     }
 
     /// Download the next few catalogue images. Best effort: stops quietly
@@ -742,6 +833,47 @@ struct PickCtx<'a> {
     manual: Option<&'a Manual>,
 }
 
+/// The catalogue ordinal for picks: the slot's, or today's date when
+/// automatic changes are off (so Next and friends still work).
+fn pick_ordinal(slot: Option<Slot>) -> i64 {
+    slot.or_else(|| Slot::now(Frequency::Daily))
+        .map_or(0, |s| s.ordinal)
+}
+
+/// The `k`-th catalogue candidate for a job: stepping through the shared
+/// order (Next), or from a random starting point.
+#[allow(clippy::too_many_arguments)]
+fn item_at<'c>(
+    catalogue: &'c Catalogue,
+    order: &[&'c Item],
+    settings: &Settings,
+    ordinal: i64,
+    job: &Job,
+    base_step: usize,
+    random: Option<u64>,
+    k: usize,
+) -> Option<&'c Item> {
+    match random {
+        Some(seed) => {
+            if order.is_empty() {
+                return None;
+            }
+            let i = (seed as usize)
+                .wrapping_add(job.rank * 7919)
+                .wrapping_add(k)
+                % order.len();
+            Some(order[i])
+        }
+        None => catalogue.pick(
+            &settings.categories,
+            ordinal,
+            job.rank,
+            job.count,
+            base_step * job.count + k,
+        ),
+    }
+}
+
 /// macOS sometimes applies wallpapers late (or not at all on some Tahoe
 /// builds): read back and retry once, warning rather than failing.
 fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
@@ -753,9 +885,10 @@ fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
                 .flatten()
                 .is_some_and(|p| same_file(&p, &r.path))
         };
-        let ok = (0..4).any(|i| {
+        // Poll briefly: usually confirmed at once, sometimes ~0.1-0.5 s later.
+        let ok = (0..20).any(|i| {
             if i > 0 {
-                std::thread::sleep(Duration::from_millis(500));
+                std::thread::sleep(Duration::from_millis(100));
             }
             shows()
         });

@@ -1139,6 +1139,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "display",
+ "futures-util",
  "image",
  "imaging",
  "scheduler",

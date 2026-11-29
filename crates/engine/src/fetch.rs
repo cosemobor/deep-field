@@ -78,9 +78,24 @@ pub async fn library_candidate(
     ))
 }
 
+/// How often to look for a new catalogue.
+const CATALOGUE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
 /// The catalogue: fresh from GitHub, else the last cached copy, else built in.
 pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
     let path = store.catalogue_path();
+    // Check for a new catalogue at most every few hours; otherwise every
+    // Next press would wait on the network.
+    let marker = path.with_extension("checked");
+    let fresh = std::fs::metadata(&marker)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < CATALOGUE_CHECK_EVERY);
+    if fresh {
+        return cached_catalogue(store);
+    }
+    let _ = std::fs::write(&marker, b"");
     match http
         .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
         .await

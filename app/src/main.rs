@@ -418,13 +418,20 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
                 (Request::Manual(Manual::Next { step }), true)
             }
             Cmd::Random => {
-                let seed = Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
+                // Use the seed whose image is already downloaded, if any.
+                let seed = State::load(&state.store)
+                    .random_seed
+                    .unwrap_or_else(|| Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64);
                 (Request::Manual(Manual::Random { seed }), true)
             }
         };
         set_busy(&app, busy);
+        let mut applied = false;
         let problem = match engine.run(&setter, req, &Options::default()) {
-            Ok(Outcome::Applied(_)) => None,
+            Ok(Outcome::Applied(_)) => {
+                applied = true;
+                None
+            }
             Ok(Outcome::Skipped(why)) => {
                 tracing::debug!("{why}");
                 None
@@ -440,6 +447,12 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         };
         set_busy(&app, false);
         refresh_now_showing(&app, &state.store, problem);
+        // Download the next Next/Random images now, so those presses are instant.
+        if (applied || State::load(&state.store).random_seed.is_none())
+            && let Err(e) = engine.prepare(&setter)
+        {
+            tracing::info!("could not get the next image ready: {e:#}");
+        }
 
         // Wait for a menu action or the next minute boundary.
         let secs = 60 - u64::from(Local::now().second()).min(59);

@@ -607,6 +607,13 @@ impl Engine {
                     ));
                 }
             } else {
+                // A chosen focus other than the centre needs a cropped copy
+                // per screen (macOS's own Fill always centres).
+                let focus = self
+                    .store
+                    .focus(&ready.id)
+                    .filter(|f| (f.0 - 0.5).abs() > 0.01 || (f.1 - 0.5).abs() > 0.01);
+                let mut decoded = None;
                 for m in &job.monitors {
                     let d = imaging::choose_fit(ready.dims, m.px_size, settings.fit);
                     let scaling = match d.fit {
@@ -619,10 +626,33 @@ impl Engine {
                     }
                     s.screens
                         .push((m.id.clone(), m.px_size, format!("{scaling:?}")));
+                    let path = match focus {
+                        Some(f) if scaling == Scaling::Fill && !dry_run => {
+                            if decoded.is_none() {
+                                let src = imaging::Dimensions {
+                                    width: ready.dims.0,
+                                    height: ready.dims.1,
+                                };
+                                let need =
+                                    imaging::decode_long_side_for(src, &targets(job, layout));
+                                decoded = Some(imaging::decode_scaled(&ready.path, need)?);
+                            }
+                            let img = decoded.as_ref().expect("decoded above");
+                            let crop = imaging::geometry::fill_crop_focus(
+                                (f64::from(img.width()), f64::from(img.height())),
+                                (f64::from(m.px_size.0), f64::from(m.px_size.1)),
+                                f,
+                            );
+                            let out = imaging::resize_region(img, crop, m.px_size)?;
+                            self.store
+                                .save_render(&m.id, m.px_size, &imaging::encode_png(&out)?)?
+                        }
+                        _ => ready.path.clone(),
+                    };
                     renders.push((
                         AppliedRender {
                             monitor: m.id.clone(),
-                            path: ready.path.clone(),
+                            path,
                         },
                         scaling,
                     ));
@@ -714,12 +744,12 @@ impl Engine {
         }
         keep.extend(st.queue.iter().chain(&st.ready).map(|q| q.path.clone()));
         self.store.prune_originals(&keep)?;
-        if chosen.iter().any(|(j, _)| j.span) {
-            let in_use: Vec<PathBuf> = keep.clone();
-            self.store
-                .prune_renders(&in_use, 6, Duration::from_secs(24 * 3600))?;
-        } else {
-            let _ = std::fs::remove_dir_all(self.store.renders_dir());
+        // Screen-sized copies (span slices, off-centre crops): keep only what
+        // recent changes still show; drop the folder when nothing is left.
+        let renders = self.store.renders_dir();
+        if renders.exists() {
+            self.store.prune_renders(&keep, 0, Duration::ZERO)?;
+            let _ = std::fs::remove_dir(&renders); // only succeeds when empty
         }
         let pruned = wallpaper::system_cache::prune_default();
         if pruned.files > 0 {

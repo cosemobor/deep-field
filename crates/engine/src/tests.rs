@@ -130,17 +130,20 @@ fn span_targets_the_whole_canvas_at_the_highest_scale() {
 fn suitability_is_judged_per_screen() {
     const MBP16: (u32, u32) = (3456, 2234);
     const UW49: (u32, u32) = (5120, 1440);
-    // A big 3:2 photo fills a MacBook sharply, but filling a 32:9 screen
-    // would crop away more than half of it.
+    // A big 3:2 photo fills a MacBook sharply, and is large enough to fill a
+    // 32:9 screen too (keeping a 42% band of it).
     assert!(suits((8192, 5464), &[MBP16]));
-    assert!(!suits((8192, 5464), &[UW49]));
+    assert!(suits((8192, 5464), &[UW49]));
+    // A big portrait photo would leave only a sliver on the ultrawide.
+    assert!(!suits((8000, 12000), &[UW49]));
     // A wide panorama is the reverse.
     assert!(suits((7000, 2000), &[UW49]));
     assert!(!suits((7000, 2000), &[MBP16]));
     // Too small to fill without enlarging: soft, so never picked automatically.
     assert!(!suits((2800, 1400), &[MBP16]));
     // Every screen must pass.
-    assert!(!suits((8192, 5464), &[MBP16, UW49]));
+    assert!(suits((8192, 5464), &[MBP16, UW49]));
+    assert!(!suits((7000, 2000), &[MBP16, UW49]));
 }
 
 #[test]
@@ -430,4 +433,36 @@ fn images_showing_follows_the_files_on_this_desktop() {
     // Two screens with the same image: listed once.
     let both = [PathBuf::from("/a/new.jpg"), PathBuf::from("/a/new.jpg")];
     assert_eq!(images_showing(&history, &both), vec!["NEW"]);
+}
+
+#[test]
+fn a_chosen_focus_crops_a_copy_and_centre_uses_the_original() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let r = ready(d.path(), "WIDE", 8000, 2400);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
+
+    // Centred (the default): the original, scaled by macOS.
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+
+    // Focus on the left: a screen-sized copy of that part.
+    e.store().set_focus("WIDE", Some((0.0, 0.5))).unwrap();
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
+    assert!(path.starts_with(e.store().renders_dir()));
+    assert_eq!(scaling, Scaling::Fill);
+    assert_eq!(imaging::probe(&path).unwrap().tuple(), (3456, 2234));
+    // The left edge of the copy is the left edge of the source (x = 0 → red 0).
+    let img = image::open(&path).unwrap().to_rgb8();
+    assert_eq!(img.get_pixel(0, 0)[0], 0);
+
+    // Back to centre: the original again.
+    e.store().set_focus("WIDE", None).unwrap();
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .unwrap();
+    assert_eq!(s.set.borrow().last().unwrap().1, r.path);
 }

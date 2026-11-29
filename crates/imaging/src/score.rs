@@ -86,14 +86,13 @@ pub struct FitDecision {
 pub const MAX_UPSCALE: f64 = 2.0;
 
 /// Resolve the fit for a source on a target. Auto fills the screen (cropping
-/// the image) whenever that stays sharp (`u_fill ≤ 1.5`), whatever the aspect
-/// ratio; only images too small to crop fall back to Fit over a blurred
-/// background. A user choice always wins, with a warning if it would upscale
+/// the image) whenever that needs at most a 25% enlargement, whatever the
+/// aspect ratio; only images too small to crop fall back to Fit. A user choice always wins, with a warning if it would upscale
 /// beyond 2×.
 pub fn choose_fit(src: (u32, u32), target: (u32, u32), mode: FitMode) -> FitDecision {
     let s = score(src, target);
     let fit = match mode {
-        FitMode::Auto if s.u_fill <= SOFT_FILL_LIMIT && s.c >= MIN_COVER * 0.8 => Fit::Fill,
+        FitMode::Auto if s.u_fill <= SOFT_FILL_LIMIT => Fit::Fill,
         FitMode::Auto | FitMode::FitBlur => Fit::FitBlur,
         FitMode::Fill => Fit::Fill,
         FitMode::Center => Fit::Center,
@@ -120,12 +119,13 @@ pub const SHARP_FILL_LIMIT: f64 = 1.02;
 /// Auto still fills (rather than letterboxing) up to this enlargement, for
 /// images shown anyway (explicit choices, or nothing sharper available).
 pub const SOFT_FILL_LIMIT: f64 = 1.25;
-/// Filling may crop away at most half of the image (`c ≥ 0.5`).
-pub const MIN_COVER: f64 = 0.5;
+/// Filling must keep at least a quarter of the image (`c ≥ 0.25`): a large
+/// 3:2 or square photo may fill a 32:9 ultrawide, but a portrait one won't.
+pub const MIN_COVER: f64 = 0.25;
 
 /// The standard for automatic picks: the image covers the screen edge to edge
-/// with no enlargement (no softness) and keeps at least half of itself (no
-/// extreme crops of very wide or very tall images).
+/// with no enlargement (no softness) and keeps at least a quarter of itself
+/// (no slivers of very tall or very wide images).
 pub fn fills_sharply(src: (u32, u32), target: (u32, u32)) -> bool {
     let s = score(src, target);
     s.u_fill <= SHARP_FILL_LIMIT && s.c >= MIN_COVER

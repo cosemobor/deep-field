@@ -452,13 +452,25 @@ async fn lookup_dims(http: &Http, id: &str) -> Option<(u32, u32)> {
     image_library::dims_from_metadata(&http.get_text(&pointer).await.ok()?)
 }
 
-/// Set an image now, on every screen or one. Waits until it is applied.
+/// The part of an image the user chose to show (None = centred).
+#[tauri::command]
+pub fn library_focus(app: AppHandle, id: String) -> Option<(f64, f64)> {
+    app.state::<AppState>().store.focus(&id)
+}
+
+/// Set an image now, on every screen or one, showing the chosen part of it
+/// (`focus`, None = centred). Waits until it is applied.
 #[tauri::command]
 pub async fn library_set(
     app: AppHandle,
     id: String,
     monitor: Option<String>,
+    focus: Option<(f64, f64)>,
 ) -> Result<(), String> {
+    app.state::<AppState>()
+        .store
+        .set_focus(&id, focus)
+        .map_err(|e| e.to_string())?;
     let (tx, rx) = mpsc::channel();
     app.state::<AppState>()
         .tx
@@ -533,7 +545,10 @@ mod tests {
         let mbp = (3456, 2234);
         let uw = (5120, 1440);
         assert_eq!(fits(Some((8192, 5464)), &[mbp]), Some(true));
-        assert_eq!(fits(Some((8192, 5464)), &[mbp, uw]), Some(false));
+        // Large enough to fill the ultrawide too (cropped to a band).
+        assert_eq!(fits(Some((8192, 5464)), &[mbp, uw]), Some(true));
+        // A panorama would have to be enlarged to fill the MacBook.
+        assert_eq!(fits(Some((7000, 2000)), &[mbp, uw]), Some(false));
         assert_eq!(fits(None, &[mbp]), None);
         let c = card(
             "X".into(),

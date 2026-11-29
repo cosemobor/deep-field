@@ -191,6 +191,40 @@ impl Store {
         write_atomic(&p, &json)
     }
 
+    fn focus_path(&self) -> PathBuf {
+        self.root.join("focus.json")
+    }
+
+    /// The part of an image the user chose to show when it is cropped to fill
+    /// a screen: (x, y), each 0–1 (0.5, 0.5 = centred). None = centred.
+    pub fn focus(&self, image_id: &str) -> Option<(f64, f64)> {
+        let map: std::collections::HashMap<String, (f64, f64)> =
+            serde_json::from_slice(&fs::read(self.focus_path()).ok()?).ok()?;
+        map.get(image_id).copied()
+    }
+
+    /// Remember (or with None, forget) the focus for an image.
+    pub fn set_focus(&self, image_id: &str, focus: Option<(f64, f64)>) -> Result<(), StoreError> {
+        let path = self.focus_path();
+        let mut map: std::collections::HashMap<String, (f64, f64)> = fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        match focus {
+            Some((x, y)) => {
+                map.insert(image_id.to_owned(), (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+            }
+            None => {
+                map.remove(image_id);
+            }
+        }
+        let json = serde_json::to_vec(&map).map_err(|e| StoreError::Format {
+            path: path.clone(),
+            msg: e.to_string(),
+        })?;
+        write_atomic(&path, &json)
+    }
+
     pub fn credit(&self, image_id: &str) -> Result<Option<Credit>, StoreError> {
         let p = self.credit_path(image_id);
         match fs::read(&p) {

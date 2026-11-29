@@ -128,6 +128,7 @@ fn main() {
             library::library_missions,
             library::library_dims,
             library::library_set,
+            library::library_focus,
         ])
         .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
         .setup(move |app| {

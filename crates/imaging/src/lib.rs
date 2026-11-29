@@ -8,7 +8,8 @@ pub mod score;
 pub use decode::{Dimensions, decode_long_side_for, decode_scaled, probe};
 pub use render::{encode_png, render, resize_region};
 pub use score::{
-    Fit, FitDecision, FitMode, Score, acceptable_for_auto, choose_fit, fits_badge, score,
+    Fit, FitDecision, FitMode, MIN_COVER, SHARP_FILL_LIMIT, SOFT_FILL_LIMIT, Score,
+    acceptable_for_auto, choose_fit, fill_quality, fills_sharply, fits_badge, score,
 };
 
 #[derive(Debug, thiserror::Error)]

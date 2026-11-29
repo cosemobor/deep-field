@@ -86,6 +86,21 @@ Verified 2026-11-28.
   - **Auto** (default): Fill (crop, centred) whenever that stays sharp (`u_fill ≤ 1.5`), whatever the aspect ratio; otherwise Fit.
   - Fill, Fit (black bars) and Center.
   - Span is the one exception: it needs a slice per monitor, so it renders files (see Span).
+- **Screen standards (2026-11-28).** The minimum is a 14-inch MacBook Pro; every catalogue image must fill a 16-inch MacBook Pro (3456×2234) without enlarging. Reference screens (native pixels):
+
+  | Screen | Pixels | Shape |
+  |---|---|---|
+  | MacBook Pro 14" | 3024×1964 | 1.54:1 |
+  | MacBook Pro 16" | 3456×2234 | 1.55:1 |
+  | 21.5"/24" 4K–4.5K | 4096×2304 / 4480×2520 | 16:9 |
+  | 27" 4K / 5K (Studio Display) | 3840×2160 / 5120×2880 | 16:9 |
+  | 32" 6K (Pro Display XDR) | 6016×3384 | 16:9 |
+  | 34" ultrawide | 3440×1440 | 21:9 |
+  | 34"/40" 5K2K | 5120×2160 | 21:9 |
+  | 49" super ultrawide | 5120×1440 | 32:9 |
+  | 57" super ultrawide | 7680×2160 | 32:9 |
+
+- **Automatic picks must fill each screen sharply:** no enlargement (`u_fill ≤ 1.02`) and at most half the image cropped away (`c ≥ 0.5`). If nothing in the shared order qualifies, the closest image is used rather than leaving the wallpaper unchanged. Catalogue v4 (119 images) fills: MacBook Pro 113, 27" 4K 93, 27" 5K 56, 32" 6K 40, 34" ultrawide 75, 5K2K 52, 49" 15, 57" 9; big ultrawides need more panoramas.
 - **Scoring:**
   - For source w×h on target W×H: `c = min(Ar, 1/Ar)` where `Ar = (w/h)/(W/H)`, `u_fill = max(W/w, H/h)` and `u_fit = min(W/w, H/h)`.
   - `S_fill = 100·r(u_fill)·(0.35 + 0.65c)` and `S_fit = 100·r(u_fit)·(0.5 + 0.5c)`.

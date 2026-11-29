@@ -72,10 +72,14 @@ impl Catalogue {
     /// The merged, sorted, de-duplicated pool for these categories (empty
     /// selection means all), plus the sorted category ids used for seeding.
     fn pool(&self, selected: &[String]) -> (Vec<&Item>, Vec<String>) {
+        // Unknown ids (e.g. a category removed in a newer catalogue) are
+        // ignored; if none of the selection exists, use every category.
+        let known = |c: &&Category| selected.contains(&c.id);
+        let any_known = self.categories.iter().any(|c| known(&c));
         let mut ids: Vec<String> = self
             .categories
             .iter()
-            .filter(|c| selected.is_empty() || selected.contains(&c.id))
+            .filter(|c| selected.is_empty() || !any_known || known(c))
             .map(|c| c.id.clone())
             .collect();
         ids.sort();
@@ -260,6 +264,10 @@ mod tests {
         let c = cat(5);
         assert!(c.pick(&[], -3, 0, 1, 0).is_some());
         assert_ne!(c.pick(&[], 0, 0, 1, 0), c.pick(&[], 0, 0, 1, 1));
-        assert!(c.pick(&["nope".into()], 0, 0, 1, 0).is_none());
+        // A category that no longer exists falls back to all categories.
+        assert_eq!(
+            c.pick(&["nope".into()], 0, 0, 1, 0),
+            c.pick(&[], 0, 0, 1, 0)
+        );
     }
 }

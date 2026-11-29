@@ -123,10 +123,90 @@ impl FeedItem {
     }
 }
 
-/// Valid candidates, newest first. The caller tries them in order (the first
-/// is "today's"; later ones are fallbacks if a download turns out unusable).
+/// Valid scenery candidates, newest first. The caller tries them in order
+/// (the first is "today's"; later ones are fallbacks if a download turns out
+/// unusable). Photos of people, events and hardware are skipped, so on those
+/// days the newest nature or space scene is shown instead.
 pub fn candidates(items: &[FeedItem]) -> Vec<Candidate> {
-    items.iter().filter_map(|i| i.to_candidate().ok()).collect()
+    items
+        .iter()
+        .filter(|i| is_scenery(&i.title))
+        .filter_map(|i| i.to_candidate().ok())
+        .collect()
+}
+
+/// Title words that mark a photo of people, an event or hardware rather than
+/// a natural scene. The feed has no tags, so titles are all we have; the list
+/// is tuned against real feed titles (see the tests).
+const NOT_SCENERY_WORDS: &[&str] = &[
+    "administrator",
+    "aircraft",
+    "annotations",
+    "astronaut",
+    "astronauts",
+    "attends",
+    "briefing",
+    "building",
+    "cells",
+    "ceremony",
+    "chapea",
+    "conference",
+    "cosmonaut",
+    "crew",
+    "encapsulation",
+    "engine",
+    "engineer",
+    "engineers",
+    "engines",
+    "igniting",
+    "interview",
+    "kennedy",
+    "launch",
+    "launches",
+    "liftoff",
+    "marshall",
+    "mockup",
+    "pilot",
+    "pilots",
+    "practicing",
+    "probe",
+    "processing",
+    "rocket",
+    "rover",
+    "samples",
+    "selfie",
+    "shuttle",
+    "spacesuit",
+    "spacewalk",
+    "splashdown",
+    "stage",
+    "stennis",
+    "sunshade",
+    "team",
+    "technician",
+    "technicians",
+    "test",
+    "testing",
+    "tests",
+    "thunderbirds",
+    "tour",
+    "training",
+    "unveils",
+    "visit",
+    "visits",
+    "vs",
+];
+const NOT_SCENERY_PHRASES: &[&str] = &["comes together", "heat shield"];
+
+/// Whether a feed title looks like a nature or space scene.
+pub fn is_scenery(title: &str) -> bool {
+    let lower = title.to_lowercase();
+    if NOT_SCENERY_PHRASES.iter().any(|p| lower.contains(p)) {
+        return false;
+    }
+    !lower
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| NOT_SCENERY_WORDS.contains(&w))
 }
 
 #[cfg(test)]
@@ -182,6 +262,43 @@ mod tests {
             credit_from_description("Shot at dawn. Credit: NASA/Bill Ingalls").as_deref(),
             Some("NASA/Bill Ingalls")
         );
+    }
+
+    #[test]
+    fn keeps_scenery_and_skips_people_events_and_hardware() {
+        let items = parse_feed(FEED).unwrap();
+        let kept: Vec<String> = candidates(&items)
+            .into_iter()
+            .map(|c| c.credit.title)
+            .collect();
+        // Today's item is an astronaut photo, so the newest scene leads.
+        assert_eq!(kept[0], "Eye of the Sahara");
+        for t in [
+            "Webb Reveals New Details in Supernova Remnant",
+            "Lake Pelku",
+            "Midwestern City Lights",
+            "Martian Dawn",
+            "Star Trails",
+            "Space Station View of Earth at Night",
+            "Indonesia's Anak Krakatau",
+            "August Lunar Eclipse Rises Over Louisiana",
+        ] {
+            assert!(kept.iter().any(|k| k == t), "should keep {t}");
+        }
+        for t in [
+            "Artemis III Astronaut Andre Douglas Visits VAB",
+            "NASA Astronaut Christina Koch at Eagles vs. Rams",
+            "CHAPEA Crew Leaves a Mark",
+            "RS-25 Engine Tests at NASA Stennis",
+            "NASA's X-59 Aircraft and Test Pilot",
+            "Empire State Building Goes Gold for Voyager",
+            "Artemis II Heat Shield After Splashdown",
+            "COSI Telescope Comes Together",
+            "Space Selfie",
+        ] {
+            assert!(!kept.iter().any(|k| k == t), "should skip {t}");
+        }
+        assert!(kept.len() >= 25, "kept {}", kept.len());
     }
 
     #[test]

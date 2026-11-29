@@ -7,8 +7,9 @@
 //! catalogue.json     last fetched catalogue
 //! history.jsonl      one line per applied wallpaper
 //! credits/<id>.json  credit records
-//! originals/         downloaded sources (deleted once replaced)
-//! renders/           rendered PNGs, unique per content (macOS caches by path)
+//! state.json         scheduler state (owned by the engine)
+//! originals/         downloaded sources (the last few and the prefetch queue)
+//! renders/           span slices only, unique per content (macOS caches by path)
 //! ```
 //! Set `NASA_WALLPAPERS_HOME` to use a different directory (tests, dev).
 //! All writes are atomic (temp file + rename).
@@ -58,18 +59,34 @@ pub enum DailySource {
     Apod,
 }
 
+/// How images are spread over several monitors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MonitorMode {
+    /// The same image on every screen.
+    #[default]
+    Same,
+    /// A different image on each screen.
+    PerMonitor,
+    /// One image stretched across all screens.
+    Span,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub schema: u32,
     pub frequency: Frequency,
+    pub monitor_mode: MonitorMode,
     pub daily_source: DailySource,
     /// Empty means all categories.
     pub categories: Vec<String>,
     pub fit: FitMode,
-    /// 0.0 = top/left, 0.5 = centre, 1.0 = bottom/right.
+    /// Span only: 0.0 = top/left, 0.5 = centre, 1.0 = bottom/right.
     pub crop_position: f64,
     pub cache_limit_mb: u64,
+    /// How many upcoming images to download ahead (catalogue-driven slots).
+    pub queue_depth: usize,
     /// Optional personal api.nasa.gov key (only APOD needs one).
     pub apod_api_key: Option<String>,
 }
@@ -79,11 +96,13 @@ impl Default for Settings {
         Self {
             schema: 1,
             frequency: Frequency::Daily,
+            monitor_mode: MonitorMode::Same,
             daily_source: DailySource::ImageOfTheDay,
             categories: Vec::new(),
             fit: FitMode::Auto,
             crop_position: 0.5,
             cache_limit_mb: 2000,
+            queue_depth: 3,
             apod_api_key: None,
         }
     }

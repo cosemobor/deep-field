@@ -59,6 +59,8 @@ pub enum FitMode {
     #[default]
     Auto,
     Fill,
+    /// Show the whole image (bars where it doesn't reach).
+    #[serde(rename = "fit", alias = "fit_blur")]
     FitBlur,
     Center,
 }
@@ -91,7 +93,7 @@ pub const MAX_UPSCALE: f64 = 2.0;
 pub fn choose_fit(src: (u32, u32), target: (u32, u32), mode: FitMode) -> FitDecision {
     let s = score(src, target);
     let fit = match mode {
-        FitMode::Auto if s.u_fill <= 1.5 => Fit::Fill,
+        FitMode::Auto if s.u_fill <= SOFT_FILL_LIMIT && s.c >= MIN_COVER * 0.8 => Fit::Fill,
         FitMode::Auto | FitMode::FitBlur => Fit::FitBlur,
         FitMode::Fill => Fit::Fill,
         FitMode::Center => Fit::Center,
@@ -110,6 +112,29 @@ pub fn choose_fit(src: (u32, u32), target: (u32, u32), mode: FitMode) -> FitDeci
         upscale,
         warning,
     }
+}
+
+/// The most an image may be enlarged and still count as filling a screen
+/// sharply (2% tolerance for rounding).
+pub const SHARP_FILL_LIMIT: f64 = 1.02;
+/// Auto still fills (rather than letterboxing) up to this enlargement, for
+/// images shown anyway (explicit choices, or nothing sharper available).
+pub const SOFT_FILL_LIMIT: f64 = 1.25;
+/// Filling may crop away at most half of the image (`c ≥ 0.5`).
+pub const MIN_COVER: f64 = 0.5;
+
+/// The standard for automatic picks: the image covers the screen edge to edge
+/// with no enlargement (no softness) and keeps at least half of itself (no
+/// extreme crops of very wide or very tall images).
+pub fn fills_sharply(src: (u32, u32), target: (u32, u32)) -> bool {
+    let s = score(src, target);
+    s.u_fill <= SHARP_FILL_LIMIT && s.c >= MIN_COVER
+}
+
+/// How well an image fills a screen, for choosing a fallback when nothing
+/// meets [`fills_sharply`]: higher is better.
+pub fn fill_quality(src: (u32, u32), target: (u32, u32)) -> f64 {
+    score(src, target).fill
 }
 
 /// Whether an image is good enough to be picked *automatically* for a screen.
@@ -151,11 +176,19 @@ mod tests {
     }
 
     #[test]
-    fn uhd_16x9_fills_and_scores_fit_about_75() {
+    fn uhd_16x9_on_ultrawide_would_be_soft_so_it_fits() {
+        // Filling 5120×1440 needs a 1.33× enlargement: too soft to crop.
         let s = score((3840, 2160), UW);
         assert!((s.c - 0.5).abs() < 0.01);
         assert!((s.fit - 75.0).abs() < 0.5);
-        assert_eq!(choose_fit((3840, 2160), UW, FitMode::Auto).fit, Fit::Fill);
+        assert!(!fills_sharply((3840, 2160), UW));
+        assert_eq!(
+            choose_fit((3840, 2160), UW, FitMode::Auto).fit,
+            Fit::FitBlur
+        );
+        // A 5K 16:9 image fills it sharply.
+        assert!(fills_sharply((5120, 2880), UW));
+        assert_eq!(choose_fit((5120, 2880), UW, FitMode::Auto).fit, Fit::Fill);
     }
 
     #[test]

@@ -24,6 +24,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_opener::OpenerExt;
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
+mod library;
 mod settings;
 mod updater;
 
@@ -31,11 +32,17 @@ const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by 
 const MAX_TITLE: usize = 60;
 
 /// What the worker can be asked to do.
-enum Cmd {
+pub(crate) enum Cmd {
     /// Check the schedule (also sent after a settings change).
     Tick,
     Next,
     Random,
+    /// Set a specific Library image (all screens, or one), then reply.
+    SetImage {
+        id: String,
+        monitor: Option<String>,
+        reply: mpsc::Sender<Result<(), String>>,
+    },
     /// The Mac woke: check once the network is likely back.
     Wake,
     /// Screens were added, removed or rearranged: check once they settle.
@@ -56,7 +63,7 @@ struct Handles {
     update: MenuItem<Wry>,
 }
 
-struct AppState {
+pub(crate) struct AppState {
     tx: Mutex<Sender<Cmd>>,
     handles: Mutex<Option<Handles>>,
     about_url: Mutex<Option<String>>,
@@ -84,9 +91,13 @@ fn main() {
     let rx = Arc::new(Mutex::new(Some(rx)));
 
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Opened again while running: show Settings.
-            settings::open(app, false);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Opened again while running: show Settings (or the Library).
+            if args.iter().any(|a| a == "--library") {
+                library::open(app);
+            } else {
+                settings::open(app, false);
+            }
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -108,7 +119,14 @@ fn main() {
             settings::clear_downloads,
             settings::open_link,
             settings::quit_app,
+            library::library_screens,
+            library::library_categories,
+            library::library_collection,
+            library::library_search,
+            library::library_dims,
+            library::library_set,
         ])
+        .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
         .setup(move |app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
             if misplaced {
@@ -165,6 +183,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let about = MenuItem::with_id(app, "about", "About this image", false, None::<&str>)?;
     let next = MenuItem::with_id(app, "next", "Next image", true, None::<&str>)?;
     let random = MenuItem::with_id(app, "random", "Random image", true, None::<&str>)?;
+    let browse = MenuItem::with_id(app, "library", "Browse Library…", true, Some("CmdOrCtrl+L"))?;
 
     let freq_items = [
         (Frequency::Off, "Off (manual only)"),
@@ -290,6 +309,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &sep()?,
             &next,
             &random,
+            &browse,
             &sep()?,
             &freq_menu,
             &cat_menu,
@@ -337,6 +357,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "next" => send(Cmd::Next),
         "settings" => settings::open(app, false),
+        "library" => library::open(app),
         "update" => updater::clicked(app),
         "random" => send(Cmd::Random),
         "about" => {
@@ -481,7 +502,16 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
 /// Handle one Tick/Next/Random.
 fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cmd) {
     let state = app.state::<AppState>();
+    let mut reply = None;
     let (req, busy) = match cmd {
+        Cmd::SetImage {
+            id,
+            monitor,
+            reply: r,
+        } => {
+            reply = Some(r);
+            (Request::Manual(Manual::Image { id, monitor }), true)
+        }
         Cmd::Next => {
             let step = match State::load(&state.store).manual.map(|m| m.manual) {
                 Some(Manual::Next { step }) => step + 1,
@@ -500,6 +530,7 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
     };
     set_busy(app, busy);
     let mut applied = false;
+    let mut result: Result<(), String> = Ok(());
     let problem = match engine.run(setter, req, &Options::default()) {
         Ok(Outcome::Applied(_)) => {
             applied = true;
@@ -507,17 +538,23 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
         }
         Ok(Outcome::Skipped(why)) => {
             tracing::debug!("{why}");
+            result = Err(why);
             None
         }
         Ok(Outcome::Deferred(why)) => {
             tracing::warn!("{why}");
+            result = Err(why);
             Some("Offline — showing the last image")
         }
         Err(e) => {
             tracing::error!("{e:#}");
+            result = Err(format!("{e:#}"));
             Some("Couldn't change the wallpaper")
         }
     };
+    if let Some(r) = reply {
+        let _ = r.send(result);
+    }
     set_busy(app, false);
     refresh_now_showing(app, &state.store, problem);
     // Download the next Next/Random images now, so those presses are instant.

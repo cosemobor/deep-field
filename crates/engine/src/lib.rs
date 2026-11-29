@@ -275,7 +275,20 @@ impl Engine {
             }
         }
 
-        let jobs = jobs(&layout, settings.monitor_mode);
+        let mut jobs = jobs(&layout, settings.monitor_mode);
+        // Setting one screen by hand touches only that screen.
+        if let Request::Manual(Manual::Image {
+            monitor: Some(m), ..
+        }) = &req
+            && let Some(mon) = layout.monitors.iter().find(|x| &x.id == m)
+        {
+            jobs = vec![Job {
+                rank: 0,
+                count: 1,
+                monitors: vec![mon.clone()],
+                span: false,
+            }];
+        }
         let ctx = PickCtx {
             settings: &settings,
             ordinal,
@@ -411,9 +424,16 @@ impl Engine {
             }
         };
 
+        // A one-screen choice leaves the other screens on the schedule.
+        let manual = ctx.manual.filter(|m| match m {
+            Manual::Image {
+                monitor: Some(mon), ..
+            } => job.monitors.iter().any(|x| &x.id == mon),
+            _ => true,
+        });
         // Catalogue steps for this job: (slot, rank, count, step).
-        let (base_step, random) = match ctx.manual {
-            Some(Manual::Image { id }) => {
+        let (base_step, random) = match manual {
+            Some(Manual::Image { id, .. }) => {
                 let r = self.rt.block_on(async {
                     let c = fetch::library_candidate(
                         &self.http,
@@ -433,7 +453,7 @@ impl Engine {
         };
 
         // The daily source (Image of the Day) leads for the first group.
-        if ctx.manual.is_none()
+        if manual.is_none()
             && ctx.daily_like
             && job.rank == 0
             && ctx.settings.daily_source != DailySource::Catalogue

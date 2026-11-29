@@ -183,7 +183,10 @@ fn run(cli: Cli) -> Result<i32> {
         Command::Set { nasa_id, common } => {
             return once(
                 store,
-                Request::Manual(Manual::Image { id: nasa_id }),
+                Request::Manual(Manual::Image {
+                    id: nasa_id,
+                    monitor: None,
+                }),
                 &options(&common),
             );
         }

@@ -1,1 +1,1 @@
-{ "identifier": "default", "windows": ["settings"], "permissions": ["core:default"] }
+{ "identifier": "default", "windows": ["settings", "library"], "permissions": ["core:default"] }

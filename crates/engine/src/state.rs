@@ -16,8 +16,12 @@ pub enum Manual {
     Next { step: usize },
     /// A random catalogue image.
     Random { seed: u64 },
-    /// A specific NASA Image Library id.
-    Image { id: String },
+    /// A specific NASA Image Library id, on every screen or just one.
+    Image {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        monitor: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

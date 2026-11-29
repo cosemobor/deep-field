@@ -31,4 +31,6 @@ tauri-plugin-autostart = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+url.workspace = true
+futures-util.workspace = true

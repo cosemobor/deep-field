@@ -14,13 +14,12 @@ use serde::Serialize;
 use sources::image_library::{self, API, MAX_RESULTS};
 use sources::scenery;
 use sources::{Http, SourceError};
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State};
 use tokio::sync::Semaphore;
 use url::Url;
 
 use crate::{AppState, Cmd};
 
-const LABEL: &str = "library";
 const PAGE_SIZE: u32 = 100;
 /// A search call returns once it has this many images to show...
 const WANT: usize = 12;
@@ -56,29 +55,6 @@ impl LibraryState {
     }
 }
 
-/// Show the Library window, creating it if needed.
-pub fn open(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        return;
-    }
-    match WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("library.html".into()))
-        .title("NASA Wallpapers — Library")
-        .inner_size(1120.0, 760.0)
-        .min_inner_size(760.0, 520.0)
-        .center()
-        .focused(true)
-        .build()
-    {
-        Ok(w) => {
-            let _ = w.set_focus();
-        }
-        Err(e) => tracing::error!("cannot open the Library: {e}"),
-    }
-}
-
 #[derive(Debug, Clone, Serialize)]
 pub struct Card {
     id: String,
@@ -109,6 +85,11 @@ pub struct ScreenInfo {
     label: String,
     width: u32,
     height: u32,
+    /// Where it sits in the arrangement, in points (for the screen map).
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
 }
 
 fn fits(dims: Option<(u32, u32)>, screens: &[(u32, u32)]) -> Option<bool> {
@@ -171,6 +152,10 @@ pub fn library_screens() -> Vec<ScreenInfo> {
             },
             width: m.px_size.0,
             height: m.px_size.1,
+            x: m.rect_pt.x,
+            y: m.rect_pt.y,
+            w: m.rect_pt.w,
+            h: m.rect_pt.h,
         })
         .collect()
 }

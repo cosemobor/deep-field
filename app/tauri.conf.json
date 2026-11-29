@@ -9,7 +9,7 @@
     "windows": [],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https://images-assets.nasa.gov; style-src 'self' 'unsafe-inline'"
+      "csp": "default-src 'self'; img-src 'self' data: https://images-assets.nasa.gov thumb: http://thumb.localhost; style-src 'self' 'unsafe-inline'"
     }
   },
   "bundle": {

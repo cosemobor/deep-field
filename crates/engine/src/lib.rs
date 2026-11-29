@@ -322,7 +322,11 @@ impl Engine {
         st: &State,
     ) -> Result<Vec<(Job, Ready)>> {
         let catalogue = self.catalogue();
-        let mut used: Vec<String> = Vec::new();
+        // Next and Random never re-show what is on screen now.
+        let mut used: Vec<String> = match ctx.manual {
+            Some(Manual::Next { .. } | Manual::Random { .. }) => self.on_screen(),
+            _ => Vec::new(),
+        };
         let mut out = Vec::new();
         for job in jobs {
             let ready = self
@@ -667,6 +671,17 @@ impl Engine {
         Ok(())
     }
 
+    /// Image ids shown by the last change.
+    fn on_screen(&self) -> Vec<String> {
+        let history = self.store.history().unwrap_or_default();
+        let last = history.last().map(|e| e.applied_at);
+        history
+            .iter()
+            .filter(|e| Some(e.applied_at) == last)
+            .map(|e| e.image_id.clone())
+            .collect()
+    }
+
     /// Download what the next Next and Random presses will show, so they
     /// apply instantly. Best effort: call after `run`, off the UI's critical
     /// path. Holds the lock while downloading.
@@ -694,8 +709,9 @@ impl Engine {
         let catalogue = self.catalogue();
         let order = catalogue.order(&settings.categories);
         let jobs = jobs(&layout, settings.monitor_mode);
+        let on_screen = self.on_screen();
         let plan = |base_step: usize, random: Option<u64>| -> Vec<(usize, Item)> {
-            let mut used: Vec<&str> = Vec::new();
+            let mut used: Vec<&str> = on_screen.iter().map(String::as_str).collect();
             let mut out = Vec::new();
             for job in &jobs {
                 let targets = targets(job, &layout);

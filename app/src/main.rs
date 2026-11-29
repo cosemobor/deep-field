@@ -35,7 +35,8 @@ enum Cmd {
     Random,
 }
 
-/// Menu items that change at runtime.
+/// Menu items that change at runtime. Cheap to clone (shared handles).
+#[derive(Clone)]
 struct Handles {
     now: MenuItem<Wry>,
     about: MenuItem<Wry>,
@@ -298,7 +299,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             let al = app.autolaunch();
             let on = al.is_enabled().unwrap_or(false);
             let _ = if on { al.disable() } else { al.enable() };
-            if let Some(h) = state.handles.lock().unwrap().as_ref() {
+            if let Some(h) = handles(app) {
                 let _ = h.login.set_checked(al.is_enabled().unwrap_or(!on));
             }
         }
@@ -317,11 +318,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                     }
                 });
             } else if let Some(c) = other.strip_prefix("cat:") {
-                let all: Vec<String> = state
-                    .handles
-                    .lock()
-                    .unwrap()
-                    .as_ref()
+                let all: Vec<String> = handles(app)
                     .map(|h| h.cats.iter().map(|(id, _)| id.clone()).collect())
                     .unwrap_or_default();
                 update_settings(app, |s| {
@@ -357,7 +354,7 @@ fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settings)) {
     if let Err(e) = state.store.save_settings(&s) {
         tracing::error!("saving settings: {e}");
     }
-    if let Some(h) = state.handles.lock().unwrap().as_ref() {
+    if let Some(h) = handles(app) {
         for (v, item) in &h.freq {
             let _ = item.set_checked(*v == s.frequency);
         }
@@ -464,9 +461,15 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
     }
 }
 
+/// A copy of the menu handles. Never hold the mutex while touching menu
+/// items: from the worker, menu calls wait for the main thread, and a menu
+/// click on the main thread may be waiting for this mutex (a deadlock).
+fn handles(app: &AppHandle) -> Option<Handles> {
+    app.state::<AppState>().handles.lock().unwrap().clone()
+}
+
 fn set_busy(app: &AppHandle, busy: bool) {
-    let state = app.state::<AppState>();
-    if let Some(h) = state.handles.lock().unwrap().as_ref() {
+    if let Some(h) = handles(app) {
         let _ = h.next.set_enabled(!busy);
         let _ = h.random.set_enabled(!busy);
         if busy {
@@ -498,7 +501,7 @@ fn refresh_now_showing(app: &AppHandle, store: &Store, problem: Option<&str>) {
         (None, None) => "Fetching today's image…".to_owned(),
     };
     *state.about_url.lock().unwrap() = credits.first().map(|c| c.source_url.to_string());
-    if let Some(h) = state.handles.lock().unwrap().as_ref() {
+    if let Some(h) = handles(app) {
         let _ = h.now.set_text(text);
         let _ = h.about.set_enabled(!credits.is_empty());
     }

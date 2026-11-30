@@ -1,4 +1,4 @@
-//! NASA Wallpapers (unofficial): the menu-bar app.
+//! Deep Field: wallpapers from NASA imagery (unofficial). The menu-bar app.
 //!
 //! * Lives in the menu bar (a Dock icon only while its window is open), one
 //!   copy at a time, launches at login.
@@ -251,7 +251,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             .collect::<Vec<_>>(),
     )?;
     let update = MenuItem::with_id(app, "update", "Update available", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit NASA Wallpapers", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Deep Field", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
 
     let menu = Menu::with_items(
@@ -272,7 +272,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon_templated(tauri::image::Image::from_bytes(include_bytes!(
             "../icons/tray-template.png"
         ))?)
-        .tooltip("NASA Wallpapers")
+        .tooltip("Deep Field")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| on_menu(app, event.id.as_ref()))
@@ -641,13 +641,13 @@ mod tests {
     #[test]
     fn running_from_the_disk_image_or_translocated_is_misplaced() {
         assert!(is_misplaced(
-            "/Volumes/NASA Wallpapers/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+            "/Volumes/Deep Field/Deep Field.app/Contents/MacOS/deep-field"
         ));
         assert!(is_misplaced(
-            "/private/var/folders/x/AppTranslocation/ABC/d/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+            "/private/var/folders/x/AppTranslocation/ABC/d/Deep Field.app/Contents/MacOS/deep-field"
         ));
         assert!(!is_misplaced(
-            "/Applications/NASA Wallpapers.app/Contents/MacOS/nasa-wallpapers"
+            "/Applications/Deep Field.app/Contents/MacOS/deep-field"
         ));
     }
 }

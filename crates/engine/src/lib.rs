@@ -199,7 +199,7 @@ impl Engine {
     ) -> Result<Outcome> {
         let Some(_lock) = state::try_lock(&self.store)? else {
             return Ok(Outcome::Skipped(
-                "another NASA Wallpapers process is busy".into(),
+                "another Deep Field process is busy".into(),
             ));
         };
         let now = Utc::now();

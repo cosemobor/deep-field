@@ -1,5 +1,5 @@
-//! The main window: Now showing, History, the collection, search, and
-//! settings, in one place. Created on demand and destroyed on close (its
+//! The main window: the collection, search, the current image with its
+//! crop, and settings, in one place. Created on demand and destroyed on close (its
 //! memory goes with it). While it is open the app shows a Dock icon and
 //! takes part in ⌘-Tab, so the window is easy to find and standard ⌘
 //! shortcuts work; on close it returns to menu-bar only.
@@ -43,7 +43,7 @@ fn open_page(app: &AppHandle, page: &str, view: &str) {
     }
     let saved = Placement::load(app);
     let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(page.into()))
-        .title("NASA Wallpapers")
+        .title("Deep Field")
         .min_inner_size(820.0, 540.0)
         .focused(true);
     b = match saved {

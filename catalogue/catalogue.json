@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 5,
+  "version": 6,
   "generated": "2026-11-29",
   "categories": [
     {
@@ -637,15 +637,6 @@
       "id": "planets_moons",
       "name": "Planets & moons",
       "items": [
-        {
-          "nasa_id": "PIA21780",
-          "title": "Juno's Eighth Close Approach to Jupiter",
-          "credit": "Enhanced Image by Gerald Eichstadt and Sean Doran (CC BY-NC-SA) based on images provided Courtesy of NASA/JPL-Caltech/SwRI/MSSS",
-          "width": 6392,
-          "height": 5000,
-          "rights": "third_party",
-          "bytes": 2113153
-        },
         {
           "nasa_id": "PIA16827",
           "title": "Repeated Flybys Yield a Pole-to-Pole View of Europa",

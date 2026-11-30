@@ -17,9 +17,9 @@ use url::Url;
 use crate::SourceError;
 
 const USER_AGENT: &str = concat!(
-    "nasa-wallpapers-unofficial/",
+    "deep-field-unofficial/",
     env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/cosemobor/wallpapers)"
+    " (+https://github.com/cosemobor/deep-field)"
 );
 
 #[derive(Clone)]

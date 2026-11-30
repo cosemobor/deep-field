@@ -104,6 +104,17 @@ pub fn is_scenery(title: &str, keywords: &[String]) -> bool {
     !EXCLUDE.iter().any(|t| has_term(&text, t)) && !TITLE_ONLY.iter().any(|t| has_term(&title_l, t))
 }
 
+/// Credits that carry their own licence (Creative Commons, ©). NASA's
+/// guidelines leave those rights with the holder, so they are left out.
+pub fn has_own_licence(credit: &str) -> bool {
+    let c = credit.to_lowercase();
+    c.contains('©')
+        || c.contains("(c)")
+        || c.contains("copyright")
+        || c.contains("cc by")
+        || c.contains("creative commons")
+}
+
 /// Centers whose Library images are mostly science and scenery: JPL
 /// (planets, Mars), Goddard (Hubble, Webb, the Sun, Earth science), Johnson
 /// (station Earth photography, Artemis views) and Marshall (Chandra).
@@ -240,6 +251,16 @@ pub fn mission(id: &str) -> Option<&'static Mission> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credits_with_their_own_licence() {
+        assert!(super::has_own_licence(
+            "Enhanced Image by Gerald Eichstadt and Sean Doran (CC BY-NC-SA)"
+        ));
+        assert!(super::has_own_licence("© Jane Doe"));
+        assert!(!super::has_own_licence("NASA/JPL-Caltech/MSSS"));
+        assert!(!super::has_own_licence("ESA/Hubble & NASA"));
+    }
+
     use super::*;
 
     fn kw(k: &[&str]) -> Vec<String> {

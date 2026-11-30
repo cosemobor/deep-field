@@ -51,3 +51,9 @@ objc2-image-io = { version = "0.3", default-features = false, features = ["std",
 # Optimise dependencies in dev/test builds (image decoding is very slow unoptimised).
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
+
+# Keep build output small: line numbers for our own code, no debug info for
+# dependencies (full debug info made `target/` grow past 15 GB).
+[profile.dev]
+debug = "line-tables-only"

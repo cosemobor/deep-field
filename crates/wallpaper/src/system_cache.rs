@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn missing_folder_is_fine() {
         let r = prune(
-            Path::new("/nonexistent/nasa-wallpapers"),
+            Path::new("/nonexistent/deep-field"),
             6,
             MIN_AGE,
             SystemTime::now(),

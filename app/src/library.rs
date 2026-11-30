@@ -360,6 +360,7 @@ async fn search(
             .filter(|it| {
                 scenery::from_scenery_source(it.center.as_deref(), &it.title, &it.keywords)
                     && scenery::is_scenery(&it.title, &it.keywords)
+                    && !scenery::has_own_licence(&it.credit)
             })
             .collect();
         // Sizes missing from the results are looked up (3 at a time).

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NASA Wallpapers",
-  "identifier": "io.github.cosemobor.nasa-wallpapers",
+  "productName": "Deep Field",
+  "identifier": "io.github.cosemobor.deep-field",
   "build": {
     "frontendDist": "dist"
   },
@@ -37,7 +37,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExRjBENENGNkNBQThDMjMKUldRampLcHN6OVR3b2Jwdmo4T2JrcTJnazJuYUYwZDg5VmlUTXpxVFBCVUQrek5qM05YT09jeUgK",
       "endpoints": [
-        "https://github.com/cosemobor/wallpapers/releases/latest/download/latest.json"
+        "https://github.com/cosemobor/deep-field/releases/latest/download/latest.json"
       ]
     }
   }

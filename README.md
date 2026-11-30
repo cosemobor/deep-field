@@ -1,6 +1,6 @@
-# NASA Wallpapers (unofficial)
+# Deep Field
 
-A small, free Mac menu-bar app that puts NASA's space and Earth imagery on your desktop: nebulae, galaxies, planets, the Sun, Earth from orbit, aurora and Mars and Moon landscapes.
+Desktop wallpapers from NASA imagery (unofficial). A small, free Mac menu-bar app that puts NASA's space and Earth imagery on your desktop: nebulae, galaxies, planets, the Sun, Earth from orbit, aurora and Mars and Moon landscapes.
 
 - **Daily, every 3 hours, hourly or manual.** By default it shows NASA's Image of the Day.
 - **Sharp on your screen.** It only picks images that fill each screen without being enlarged, from a 14" MacBook Pro up to 5K, 6K and super-ultrawide monitors.
@@ -14,9 +14,9 @@ Imagery from NASA. Not affiliated with or endorsed by NASA.
 
 Requires macOS 12 or later, on Apple Silicon or Intel.
 
-1. Download `NASA Wallpapers.dmg` from the [latest release](https://github.com/cosemobor/wallpapers/releases/latest).
-2. Open it and drag **NASA Wallpapers** into **Applications**.
-3. Open NASA Wallpapers from Applications.
+1. Download the `Deep Field` `.dmg` from the [latest release](https://github.com/cosemobor/deep-field/releases/latest).
+2. Open it and drag **Deep Field** into **Applications**.
+3. Open Deep Field from Applications.
 
 ### "Apple could not verify…" (first open only)
 
@@ -24,14 +24,14 @@ The app is not yet signed with an Apple Developer ID, so macOS blocks it the fir
 
 1. When macOS says it can't verify the app, click **Done** (or **Cancel**).
 2. Open **System Settings → Privacy & Security** and scroll down to Security.
-3. Next to "NASA Wallpapers was blocked…", click **Open Anyway**, then confirm with your password or Touch ID.
+3. Next to "Deep Field was blocked…", click **Open Anyway**, then confirm with your password or Touch ID.
 
 You only need to do this once. Updates install without it.
 
 If you prefer Terminal, this does the same thing:
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/NASA Wallpapers.app"
+xattr -dr com.apple.quarantine "/Applications/Deep Field.app"
 ```
 
 ## Using it
@@ -61,8 +61,8 @@ Downloaded images stay in `~/Library/Application Support/` and old ones are dele
 
 ## Uninstall
 
-1. Turn off **Launch at login** in the menu.
-2. Quit NASA Wallpapers.
+1. Turn off **Launch at login** in the window's Settings.
+2. Quit Deep Field.
 3. Delete it from Applications.
 
 ## Building from source
@@ -83,3 +83,7 @@ Releases use `just release-build` and then `just release-draft "notes"`. Updates
 Images are from the [NASA Image and Video Library](https://images.nasa.gov/) and NASA's Image of the Day. NASA imagery is generally not subject to copyright in the United States, but some images credit other organisations. Each image's credit is shown in the menu and on its NASA page. See [NASA's media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
 
 This project is not affiliated with or endorsed by NASA, and does not use the NASA insignia.
+
+## Licence
+
+The code is under the [MIT License](LICENSE). It covers the code only, not the images: those follow NASA's media usage guidelines and each image's credit.

@@ -634,6 +634,12 @@ def credit_of(d: dict) -> str:
     return f"NASA/{center}" if center else "NASA"
 
 
+def has_own_licence(credit: str) -> bool:
+    """Creative Commons or (c) credits: those rights stay with the holder."""
+    c = credit.lower()
+    return any(t in c for t in ("\u00a9", "(c)", "copyright", "cc by", "creative commons"))
+
+
 def rights_of(credit: str) -> str:
     c = credit.strip()
     nasa_only = c.lower() == "nasa" or (
@@ -656,6 +662,8 @@ def items_from(resp: dict) -> list[dict]:
             continue
         w, h = int(orig["width"]), int(orig["height"])
         credit = credit_of(d)
+        if has_own_licence(credit):
+            continue
         out.append(
             {
                 "nasa_id": d["nasa_id"],

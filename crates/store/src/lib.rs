@@ -285,6 +285,40 @@ impl Store {
         write_atomic(&path, &json)
     }
 
+    /// Images the user added to "My picks", oldest first.
+    pub fn picks(&self) -> Vec<sources::catalogue::Item> {
+        fs::read(self.root.join("picks.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    /// Add an image to "My picks" (no-op if it's already there).
+    pub fn add_pick(&self, item: sources::catalogue::Item) -> Result<(), StoreError> {
+        let mut picks = self.picks();
+        if picks.iter().any(|p| p.nasa_id == item.nasa_id) {
+            return Ok(());
+        }
+        picks.push(item);
+        self.save_picks(&picks)
+    }
+
+    /// Remove an image from "My picks".
+    pub fn remove_pick(&self, nasa_id: &str) -> Result<(), StoreError> {
+        let mut picks = self.picks();
+        picks.retain(|p| p.nasa_id != nasa_id);
+        self.save_picks(&picks)
+    }
+
+    fn save_picks(&self, picks: &[sources::catalogue::Item]) -> Result<(), StoreError> {
+        let path = self.root.join("picks.json");
+        let json = serde_json::to_vec_pretty(picks).map_err(|e| StoreError::Format {
+            path: path.clone(),
+            msg: e.to_string(),
+        })?;
+        write_atomic(&path, &json)
+    }
+
     pub fn credit(&self, image_id: &str) -> Result<Option<Credit>, StoreError> {
         let p = self.credit_path(image_id);
         match fs::read(&p) {
@@ -575,6 +609,28 @@ mod tests {
         fs::write(&old, b"123456").unwrap();
         assert_eq!(s.prune_originals(std::slice::from_ref(&keep)).unwrap(), 6);
         assert!(keep.exists() && !old.exists());
+    }
+
+    #[test]
+    fn picks_add_once_and_remove() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        assert!(store.picks().is_empty());
+        let item = |id: &str| sources::catalogue::Item {
+            nasa_id: id.into(),
+            title: "T".into(),
+            credit: "NASA".into(),
+            width: 6000,
+            height: 4000,
+            rights: sources::Rights::NasaPublicDomain,
+        };
+        store.add_pick(item("A")).unwrap();
+        store.add_pick(item("B")).unwrap();
+        store.add_pick(item("A")).unwrap();
+        let ids: Vec<_> = store.picks().into_iter().map(|p| p.nasa_id).collect();
+        assert_eq!(ids, ["A", "B"]);
+        store.remove_pick("A").unwrap();
+        assert_eq!(store.picks().len(), 1);
     }
 
     #[test]

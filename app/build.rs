@@ -21,6 +21,8 @@ const COMMANDS: &[&str] = &[
     "library_dims",
     "library_set",
     "library_focus",
+    "library_add_pick",
+    "library_remove_pick",
 ];
 
 fn main() {

@@ -68,6 +68,8 @@ pub struct Card {
     wide: bool,
     thumb: Option<String>,
     page: String,
+    /// In "My picks".
+    picked: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -119,6 +121,16 @@ fn card(
         description,
         dims,
         thumb,
+        picked: false,
+    }
+}
+
+/// Mark the cards that are in "My picks".
+fn mark_picked(cards: &mut [Card], store: &store::Store) {
+    let picks: std::collections::HashSet<String> =
+        store.picks().into_iter().map(|p| p.nasa_id).collect();
+    for c in cards {
+        c.picked = picks.contains(&c.id);
     }
 }
 
@@ -191,11 +203,13 @@ pub fn library_collection(
     tracing::debug!("library: collection {category:?} for {screens:?}");
     let state = app.state::<AppState>();
     let catalogue = engine::fetch::cached_catalogue(&state.store);
-    let cards: Vec<Card> = catalogue
+    let mut seen = std::collections::HashSet::new();
+    let mut cards: Vec<Card> = catalogue
         .categories
         .iter()
         .filter(|c| category.as_ref().is_none_or(|id| &c.id == id))
         .flat_map(|c| &c.items)
+        .filter(|i| seen.insert(i.nasa_id.clone()))
         .map(|i| {
             card(
                 i.nasa_id.clone(),
@@ -208,6 +222,7 @@ pub fn library_collection(
             )
         })
         .collect();
+    mark_picked(&mut cards, &state.store);
     Results {
         total: cards.len() as u64,
         cards,
@@ -291,6 +306,7 @@ impl LibraryState {
 /// without enlarging are returned; pages are read until there are enough.
 #[tauri::command]
 pub async fn library_search(
+    app: AppHandle,
     lib: State<'_, LibraryState>,
     query: String,
     mission: Option<String>,
@@ -298,7 +314,65 @@ pub async fn library_search(
     screens: Vec<(u32, u32)>,
     sharp_only: bool,
 ) -> Result<SearchResults, String> {
-    search(&lib, &query, mission.as_deref(), page, &screens, sharp_only).await
+    let mut r = search(&lib, &query, mission.as_deref(), page, &screens, sharp_only).await?;
+    mark_picked(&mut r.cards, &app.state::<AppState>().store);
+    Ok(r)
+}
+
+/// Add a search result to "My picks" (its size is looked up if not known).
+/// The first pick also turns "My picks" on for automatic changes.
+#[tauri::command]
+pub async fn library_add_pick(
+    app: AppHandle,
+    lib: State<'_, LibraryState>,
+    id: String,
+    title: String,
+    credit: String,
+    dims: Option<(u32, u32)>,
+) -> Result<(), String> {
+    let id = id.trim().to_owned();
+    if id.is_empty() || id.len() > 200 {
+        return Err("That image can't be added.".into());
+    }
+    let (width, height) = match dims {
+        Some(d) => d,
+        None => lib
+            .dims_of(&id)
+            .await
+            .ok_or("Couldn't get that image's size from NASA. Try again later.")?,
+    };
+    let title: String = title.chars().take(300).collect();
+    let credit: String = credit.chars().take(300).collect();
+    let store = &app.state::<AppState>().store;
+    let first = store.picks().is_empty();
+    store
+        .add_pick(sources::catalogue::Item {
+            rights: sources::model::Rights::from_credit(&credit),
+            nasa_id: id,
+            title,
+            credit,
+            width,
+            height,
+        })
+        .map_err(|e| e.to_string())?;
+    if first {
+        let mut settings = store.settings().map_err(|e| e.to_string())?;
+        let pick = engine::fetch::PICKS.to_owned();
+        if !settings.categories.is_empty() && !settings.categories.contains(&pick) {
+            settings.categories.push(pick);
+            store.save_settings(&settings).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// Remove an image from "My picks".
+#[tauri::command]
+pub fn library_remove_pick(app: AppHandle, id: String) -> Result<(), String> {
+    app.state::<AppState>()
+        .store
+        .remove_pick(&id)
+        .map_err(|e| e.to_string())
 }
 
 async fn search(

@@ -130,6 +130,8 @@ fn main() {
             library::library_dims,
             library::library_set,
             library::library_focus,
+            library::library_add_pick,
+            library::library_remove_pick,
         ])
         .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
         .register_uri_scheme_protocol("thumb", |ctx, req| {

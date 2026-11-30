@@ -137,6 +137,14 @@
   .card .title { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
   .card .sub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card.no-fit img { opacity: 0.55; }
+  .pick {
+    position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 13px;
+    background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 17px; line-height: 26px; text-align: center;
+    cursor: pointer; opacity: 0; transition: opacity 0.12s, background 0.12s;
+  }
+  .card:hover .pick, .card:focus-within .pick, .pick.on, .pick:focus-visible { opacity: 1; }
+  .pick:hover { background: rgba(0, 0, 0, 0.8); }
+  .pick.on { background: var(--accent); font-size: 14px; }
   .skeleton .img { animation: pulse 1.2s ease-in-out infinite; }
   .skeleton .title, .skeleton .sub { background: var(--soft); border-radius: 4px; color: transparent; }
   @keyframes pulse { 50% { opacity: 0.5; } }
@@ -639,6 +647,7 @@
     if (c.fits === true) bs.append(Object.assign(document.createElement("span"), { className: "badge good", textContent: "Sharp" }));
     if (c.wide) bs.append(Object.assign(document.createElement("span"), { className: "badge", textContent: "Wide" }));
     wrap.append(bs);
+    if (section === "search" || category === "mine") wrap.append(pickButton(c, b));
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.append(
@@ -652,6 +661,53 @@
       select(c);
     });
     return b;
+  }
+
+  // The + on a card: add it to (or remove it from) "My picks".
+  function pickButton(c, cardButton) {
+    const p = document.createElement("span");
+    p.className = "pick";
+    p.setAttribute("role", "button");
+    p.tabIndex = 0;
+    const paint = () => {
+      p.classList.toggle("on", !!c.picked);
+      p.textContent = c.picked ? "✓" : "+";
+      p.title = c.picked ? "Remove from My picks" : "Add to My picks";
+      p.setAttribute("aria-label", p.title);
+    };
+    paint();
+    let busy = false;
+    const toggle = async (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (busy) return;
+      busy = true;
+      try {
+        if (c.picked) {
+          await invoke("library_remove_pick", { id: c.id });
+          c.picked = false;
+          if (category === "mine") cardButton.remove();
+          toast("Removed from My picks.");
+        } else {
+          await invoke("library_add_pick", { id: c.id, title: c.title, credit: c.credit, dims: c.dims });
+          c.picked = true;
+          toast("Added to My picks.");
+        }
+        paint();
+        await refreshCategories();
+      } catch (err) {
+        toast(friendly(err), true);
+      } finally { busy = false; }
+    };
+    p.addEventListener("click", toggle);
+    p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
+    return p;
+  }
+
+  async function refreshCategories() {
+    categories = await invoke("library_categories");
+    await loadSettings();
+    renderCategories();
+    if (category === "mine" && !categories.some((c) => c.id === "mine")) show("collection", { category: null });
   }
 
   function skeletons(n) {

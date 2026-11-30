@@ -99,10 +99,29 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
     match fetch_signed_catalogue(http).await {
         Some((text, cat)) => {
             let _ = store::write_atomic(&path, text.as_bytes());
-            cat
+            with_picks(cat, store)
         }
         None => cached_catalogue(store),
     }
+}
+
+/// Category id for the images the user added from search.
+pub const PICKS: &str = "mine";
+
+/// Add the user's own picks as the first category (when there are any).
+fn with_picks(mut cat: Catalogue, store: &Store) -> Catalogue {
+    let items = store.picks();
+    if !items.is_empty() {
+        cat.categories.insert(
+            0,
+            sources::catalogue::Category {
+                id: PICKS.into(),
+                name: "My picks".into(),
+                items,
+            },
+        );
+    }
+    cat
 }
 
 /// Fetch the live catalogue and its signature; only a signed, valid one counts.
@@ -119,13 +138,14 @@ async fn fetch_signed_catalogue(http: &Http) -> Option<(String, Catalogue)> {
 
 /// The cached or built-in catalogue, without touching the network.
 pub fn cached_catalogue(store: &Store) -> Catalogue {
-    std::fs::read_to_string(store.catalogue_path())
+    let cat = std::fs::read_to_string(store.catalogue_path())
         .ok()
         .and_then(|t| Catalogue::parse(&t).ok())
         .unwrap_or_else(|| {
             tracing::info!("using the built-in catalogue");
             Catalogue::embedded()
-        })
+        });
+    with_picks(cat, store)
 }
 
 /// Download (or reuse) a candidate's original and check it is a usable image.

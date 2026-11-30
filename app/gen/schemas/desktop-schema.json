@@ -369,6 +369,12 @@
           "markdownDescription": "Enables the install_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the library_add_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-add-pick",
+          "markdownDescription": "Enables the library_add_pick command without any pre-configured scope."
+        },
+        {
           "description": "Enables the library_categories command without any pre-configured scope.",
           "type": "string",
           "const": "allow-library-categories",
@@ -397,6 +403,12 @@
           "type": "string",
           "const": "allow-library-missions",
           "markdownDescription": "Enables the library_missions command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_remove_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-remove-pick",
+          "markdownDescription": "Enables the library_remove_pick command without any pre-configured scope."
         },
         {
           "description": "Enables the library_screens command without any pre-configured scope.",
@@ -489,6 +501,12 @@
           "markdownDescription": "Denies the install_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the library_add_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-add-pick",
+          "markdownDescription": "Denies the library_add_pick command without any pre-configured scope."
+        },
+        {
           "description": "Denies the library_categories command without any pre-configured scope.",
           "type": "string",
           "const": "deny-library-categories",
@@ -517,6 +535,12 @@
           "type": "string",
           "const": "deny-library-missions",
           "markdownDescription": "Denies the library_missions command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_remove_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-remove-pick",
+          "markdownDescription": "Denies the library_remove_pick command without any pre-configured scope."
         },
         {
           "description": "Denies the library_screens command without any pre-configured scope.",

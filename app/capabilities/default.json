@@ -25,6 +25,8 @@
     "allow-library-missions",
     "allow-library-dims",
     "allow-library-set",
-    "allow-library-focus"
+    "allow-library-focus",
+    "allow-library-add-pick",
+    "allow-library-remove-pick"
   ]
 }

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Deep Field app icon: the menu-bar Saturn, white on a black macOS tile.
+       Ring tilt matches app/icons/tray-template.png (down to the right). -->
+  <defs>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <!-- Halves of the ring in its own (rotated) frame. -->
+    <clipPath id="back"><rect x="-500" y="-300" width="1000" height="300"/></clipPath>
+    <clipPath id="front"><rect x="-500" y="0" width="1000" height="300"/></clipPath>
+    <clipPath id="onPlanet"><circle r="168"/></clipPath>
+  </defs>
+
+  <g filter="url(#drop)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#0d0d0d"/>
+  </g>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+
+  <g transform="translate(512 512) rotate(22)">
+    <!-- back of the ring, hidden behind the planet -->
+    <ellipse rx="355" ry="104" fill="none" stroke="#fff" stroke-width="30" clip-path="url(#back)"/>
+    <!-- planet -->
+    <circle r="168" fill="#fff"/>
+    <!-- front of the ring, with a white gap where it crosses the planet -->
+    <g clip-path="url(#front)">
+      <ellipse rx="355" ry="104" fill="none" stroke="#0d0d0d" stroke-width="66" clip-path="url(#onPlanet)"/>
+      <ellipse rx="355" ry="104" fill="none" stroke="#fff" stroke-width="30"/>
+    </g>
+  </g>
+</svg>

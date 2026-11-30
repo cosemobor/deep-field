@@ -14,7 +14,7 @@ Imagery from NASA. Not affiliated with or endorsed by NASA.
 
 Requires macOS 12 or later, on Apple Silicon or Intel.
 
-1. Download the `Deep Field` `.dmg` from the [latest release](https://github.com/cosemobor/deep-field/releases/latest).
+1. [Download Deep Field](https://github.com/cosemobor/deep-field/releases/latest/download/Deep-Field.dmg) (a `.dmg` file).
 2. Open it and drag **Deep Field** into **Applications**.
 3. Open Deep Field from Applications.
 

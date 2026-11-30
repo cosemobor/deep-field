@@ -59,7 +59,11 @@ release-draft $NOTES="":
     v=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="app") | .version')
     b=target/universal-apple-darwin/release/bundle
     tar="$b/macos/Deep Field.app.tar.gz"
-    dmg=$(ls "$b"/dmg/*.dmg)
+    # Upload the DMG under a fixed name so this link always gets the newest:
+    # https://github.com/cosemobor/deep-field/releases/latest/download/Deep-Field.dmg
+    built=$(ls "$b"/dmg/*"_${v}_"*.dmg)
+    dmg="$b/Deep-Field.dmg"
+    cp "$built" "$dmg"
     url="https://github.com/cosemobor/deep-field/releases/download/v$v/Deep.Field.app.tar.gz"
     scripts/make-latest-json.sh "$v" "$url" "$tar.sig" "$NOTES" > "$b/latest.json"
     gh release create "v$v" --draft --title "Deep Field $v" --notes "$NOTES" \

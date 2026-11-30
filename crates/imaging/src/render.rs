@@ -224,6 +224,21 @@ pub fn encode_png(img: &RgbImage) -> Result<Vec<u8>, ImagingError> {
     Ok(out)
 }
 
+/// Encode as JPEG (for small thumbnails).
+pub fn encode_jpeg(img: &RgbImage, quality: u8) -> Result<Vec<u8>, ImagingError> {
+    use image::ImageEncoder;
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
+        .write_image(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+            image::ExtendedColorType::Rgb8,
+        )
+        .map_err(|e| ImagingError::Encode(e.to_string()))?;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

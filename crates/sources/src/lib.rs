@@ -7,6 +7,7 @@ pub mod http;
 pub mod image_library;
 pub mod iotd;
 pub mod model;
+pub mod scenery;
 pub mod validate;
 
 pub use catalogue::Catalogue;

@@ -1,17 +1,16 @@
 //! Updates from GitHub Releases (`latest.json`, signed with the project's
 //! own updater key, independent of Apple signing).
 //!
-//! Checks quietly 30 s after launch and then daily. It never installs on its
-//! own: the menu item turns into "Update available … Install and Restart".
+//! Checks quietly 30 s after launch and then daily, and never installs on
+//! its own. When an update is found, an "Update available … Install and
+//! Restart" item appears in the menu, and Settings shows it too.
 
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::UpdaterExt;
 
-use crate::{AppState, handles};
-
-pub const IDLE_TEXT: &str = "Check for Updates…";
+use crate::{AppState, handles, window};
 
 /// Start the background schedule.
 pub fn start(app: &AppHandle) {
@@ -19,67 +18,67 @@ pub fn start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
-            check(app.clone(), false).await;
+            if let Err(e) = check_now(&app).await {
+                tracing::info!("update check failed: {e}");
+            }
             tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
         }
     });
 }
 
-fn set_text(app: &AppHandle, text: &str) {
-    if let Some(h) = handles(app) {
-        let _ = h.update.set_text(text);
+/// Check now; remember and announce an update if there is one.
+pub async fn check_now(app: &AppHandle) -> Result<Option<String>, String> {
+    let found = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(u) = found else {
+        return Ok(None);
+    };
+    let version = u.version.clone();
+    tracing::info!("update available: {} -> {}", u.current_version, version);
+    *app.state::<AppState>().update.lock().unwrap() = Some(u);
+    show_in_menu(
+        app,
+        &format!("Update available: v{version} — Install and Restart"),
+    );
+    window::changed(app);
+    Ok(Some(version))
+}
+
+/// Put (or relabel) the update item just above Quit.
+fn show_in_menu(app: &AppHandle, text: &str) {
+    let Some(h) = handles(app) else { return };
+    let _ = h.update.set_text(text);
+    let present = h
+        .menu
+        .items()
+        .map(|items| items.iter().any(|i| i.id() == h.update.id()))
+        .unwrap_or(false);
+    if !present {
+        let len = h.menu.items().map(|i| i.len()).unwrap_or(0);
+        let _ = h.menu.insert(&h.update, len.saturating_sub(1));
     }
 }
 
-/// The menu item was clicked: install a found update, or check now.
+/// The menu item was clicked.
 pub fn clicked(app: &AppHandle) {
-    let pending = app.state::<AppState>().update.lock().unwrap().clone();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match pending {
-            Some(u) => install(app, u).await,
-            None => check(app, true).await,
+        if let Err(e) = install_found(&app).await {
+            tracing::warn!("update failed: {e}");
         }
     });
 }
 
-async fn check(app: AppHandle, manual: bool) {
-    if manual {
-        set_text(&app, "Checking for updates…");
-    }
-    let result = async { app.updater()?.check().await }.await;
-    match result {
-        Ok(Some(u)) => {
-            tracing::info!("update available: {} -> {}", u.current_version, u.version);
-            set_text(
-                &app,
-                &format!("Update available: v{} — Install and Restart", u.version),
-            );
-            *app.state::<AppState>().update.lock().unwrap() = Some(u);
-        }
-        Ok(None) => {
-            if manual {
-                flash(&app, "You're up to date").await;
-            }
-        }
-        Err(e) => {
-            tracing::info!("update check failed: {e}");
-            if manual {
-                flash(&app, "Couldn't check for updates").await;
-            }
-        }
-    }
-}
-
-/// Show a message in the item for a few seconds, then restore it.
-async fn flash(app: &AppHandle, text: &str) {
-    set_text(app, text);
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    set_text(app, IDLE_TEXT);
-}
-
-async fn install(app: AppHandle, u: Update) {
-    set_text(&app, "Downloading update…");
+/// Download and install the update found by the last check, then restart.
+pub async fn install_found(app: &AppHandle) -> Result<(), String> {
+    let Some(u) = app.state::<AppState>().update.lock().unwrap().clone() else {
+        return Err("No update to install.".into());
+    };
+    show_in_menu(app, "Downloading update…");
     let mut done: u64 = 0;
     let progress_app = app.clone();
     let result = u
@@ -88,7 +87,7 @@ async fn install(app: AppHandle, u: Update) {
                 done += chunk as u64;
                 if let Some(t) = total.filter(|t| *t > 0) {
                     let pct = (done * 100 / t).min(100);
-                    set_text(&progress_app, &format!("Downloading update… {pct}%"));
+                    show_in_menu(&progress_app, &format!("Downloading update… {pct}%"));
                 }
             },
             || {},
@@ -100,9 +99,11 @@ async fn install(app: AppHandle, u: Update) {
             app.restart();
         }
         Err(e) => {
-            tracing::warn!("update failed: {e}");
-            *app.state::<AppState>().update.lock().unwrap() = None;
-            flash(&app, "Update failed — try again later").await;
+            show_in_menu(
+                app,
+                &format!("Update available: v{} — Install and Restart", u.version),
+            );
+            Err(format!("The update didn't install ({e}). Try again later."))
         }
     }
 }

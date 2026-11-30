@@ -38,13 +38,14 @@ xattr -dr com.apple.quarantine "/Applications/NASA Wallpapers.app"
 
 The app lives in the menu bar (the ringed planet, top right). From there:
 
+- **What's showing:** click it to open that image in the window.
 - **Next image** and **Random image**
-- **About this image** opens the image's NASA page.
-- **Change wallpaper**: Off, Hourly, Every 3 hours or Daily.
-- **Categories** and **Screens**
-- **Settings…** (⌘,) has everything, including how many images fill each of your screens sharply.
+- **Browse images…** opens the window: browse the collection by category or search NASA's scenery, preview an image, choose which part of it shows, and set it on one screen or all.
+- **Automatic change:** Off, Hourly, Every 3 hours or Daily.
 
-It starts when you log in. macOS may notify you that it "can run in the background". You can turn that off in Settings or with **Launch at login** in the menu.
+The window also has the settings: which categories are used for automatic changes (tick them in the sidebar), how several screens are handled, fit, launch at login and updates.
+
+It starts when you log in. macOS may notify you that it "can run in the background". You can turn that off in Settings.
 
 **Desktops (Spaces):** macOS only lets apps set the wallpaper on the desktop you're on. To use it on your other desktops, switch to each one and choose **Next image**.
 

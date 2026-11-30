@@ -1,55 +1,17 @@
-//! The Settings window: opened from the menu, and once on first run as a
-//! welcome. Plain HTML in `dist/`; these commands are its whole API.
+//! Commands for the main window: settings, and what each screen shows.
 //!
-//! The commands are synchronous, so Tauri runs them on the main thread,
-//! where AppKit calls (reading the screens) are allowed.
+//! The synchronous commands run on the main thread, where AppKit calls
+//! (reading the screens and what each one shows) are allowed.
 
 use imaging::FitMode;
 use scheduler::Frequency;
 use serde::{Deserialize, Serialize};
 use store::{DailySource, MonitorMode};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{AppState, update_settings};
-
-const LABEL: &str = "settings";
-
-/// Show the Settings window, creating it if needed.
-pub fn open(app: &AppHandle, welcome: bool) {
-    open_page(
-        app,
-        if welcome {
-            "index.html?welcome=1"
-        } else {
-            "index.html"
-        },
-    );
-}
-
-/// Show the window with a given page (if not already open).
-pub fn open_page(app: &AppHandle, page: &str) {
-    if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        return;
-    }
-    match WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(page.into()))
-        .title("NASA Wallpapers")
-        .inner_size(560.0, 720.0)
-        .min_inner_size(480.0, 480.0)
-        .center()
-        .focused(true)
-        .build()
-    {
-        Ok(w) => {
-            let _ = w.set_focus();
-        }
-        Err(e) => tracing::error!("cannot open Settings: {e}"),
-    }
-}
+use crate::{AppState, Cmd, update_settings, window};
 
 /// The settings the window edits.
 #[derive(Debug, Serialize, Deserialize)]
@@ -86,6 +48,8 @@ pub struct View {
     login: bool,
     version: String,
     downloads_mb: u64,
+    /// A newer version ready to install, if the last check found one.
+    update: Option<String>,
 }
 
 fn view(app: &AppHandle) -> Result<View, String> {
@@ -144,6 +108,12 @@ fn view(app: &AppHandle) -> Result<View, String> {
         login: app.autolaunch().is_enabled().unwrap_or(false),
         version: app.package_info().version.to_string(),
         downloads_mb: dir_size(&state.store.originals_dir()) / 1_000_000,
+        update: state
+            .update
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|u| u.version.clone()),
     })
 }
 
@@ -161,7 +131,7 @@ fn dir_size(dir: &std::path::Path) -> u64 {
 
 #[tauri::command]
 pub fn get_view(app: AppHandle) -> Result<View, String> {
-    tracing::debug!("Settings window loaded its view");
+    tracing::debug!("window loaded its settings");
     view(&app)
 }
 
@@ -202,9 +172,7 @@ pub fn save_settings(app: AppHandle, settings: Editable) -> Result<View, String>
 pub fn set_login(app: AppHandle, on: bool) -> Result<bool, String> {
     let al = app.autolaunch();
     if on { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
-    let now = al.is_enabled().unwrap_or(on);
-    crate::sync_login_check(&app, now);
-    Ok(now)
+    Ok(al.is_enabled().unwrap_or(on))
 }
 
 /// Delete downloaded originals except what is on screen now.
@@ -247,4 +215,127 @@ pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 pub fn quit_app(app: AppHandle) {
     app.exit(0);
+}
+
+// ---------- Now showing and History ----------
+
+/// An image as the window lists it.
+#[derive(Debug, Clone, Serialize)]
+pub struct ImageInfo {
+    id: String,
+    title: String,
+    credit: String,
+    page: String,
+    thumb: Option<String>,
+}
+
+/// Address of a saved History thumbnail (served by the `thumb` scheme).
+pub fn thumb_url(id: &str) -> String {
+    let enc: String = id
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    if cfg!(windows) {
+        format!("http://thumb.localhost/{enc}")
+    } else {
+        format!("thumb://localhost/{enc}")
+    }
+}
+
+fn image_info(store: &store::Store, id: &str) -> Option<ImageInfo> {
+    let c = store.credit(id).ok().flatten()?;
+    Some(ImageInfo {
+        id: id.to_owned(),
+        title: c.title,
+        credit: c.credit,
+        page: c.source_url.to_string(),
+        thumb: store.thumb_path(id).exists().then(|| thumb_url(id)),
+    })
+}
+
+#[derive(Debug, Serialize)]
+pub struct ScreenShowing {
+    id: String,
+    label: String,
+    width: u32,
+    height: u32,
+    image: Option<ImageInfo>,
+}
+
+/// What each screen of the desktop you're on is showing.
+#[tauri::command]
+pub fn now_showing(app: AppHandle) -> Vec<ScreenShowing> {
+    let state = app.state::<AppState>();
+    let Ok(setter) = wallpaper::platform_setter() else {
+        return Vec::new();
+    };
+    let Ok(layout) = setter.layout() else {
+        return Vec::new();
+    };
+    let history = state.store.history().unwrap_or_default();
+    layout
+        .ranked()
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let current: Vec<std::path::PathBuf> =
+                setter.current(&m.id).ok().flatten().into_iter().collect();
+            let image = engine::images_showing(&history, &current)
+                .first()
+                .and_then(|id| image_info(&state.store, id));
+            ScreenShowing {
+                id: m.id.clone(),
+                label: if m.is_primary {
+                    "Main screen".into()
+                } else {
+                    format!("Screen {}", i + 1)
+                },
+                width: m.px_size.0,
+                height: m.px_size.1,
+                image,
+            }
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn next_image(app: AppHandle) {
+    let _ = app.state::<AppState>().tx.lock().unwrap().send(Cmd::Next);
+}
+
+#[tauri::command]
+pub fn random_image(app: AppHandle) {
+    let _ = app.state::<AppState>().tx.lock().unwrap().send(Cmd::Random);
+}
+
+/// Look for an update now: the new version, if any.
+#[tauri::command]
+pub async fn check_updates(app: AppHandle) -> Result<Option<String>, String> {
+    crate::updater::check_now(&app).await
+}
+
+/// Download and install the found update, then restart.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    crate::updater::install_found(&app).await
+}
+
+/// Show a section of the window (used by links inside it).
+#[tauri::command]
+pub fn show_view(app: AppHandle, view: String) {
+    window::open(&app, &view);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thumb_urls_escape_ids() {
+        assert!(thumb_url("PIA12345").ends_with("/PIA12345"));
+        assert!(thumb_url("iotd:a b/c").ends_with("/iotd%3Aa%20b%2Fc"));
+    }
 }

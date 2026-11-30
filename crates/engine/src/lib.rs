@@ -153,9 +153,14 @@ pub fn settings_fingerprint(s: &Settings) -> String {
     h[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Thumbnails are kept for this many recent images (the window previews
+/// whatever a desktop shows, which may be a few changes old).
+const THUMBS_KEPT: usize = 12;
+
 /// How many catalogue steps to try before giving up on a job.
 const MAX_TRIES: usize = 8;
-/// Originals kept from recent changes (other desktops may still show them).
+/// Originals kept from recent changes: other desktops (Spaces) may still
+/// show them, and deleting one would blank that desktop.
 const KEEP_RECENT_ROUNDS: usize = 3;
 
 pub struct Engine {
@@ -275,7 +280,20 @@ impl Engine {
             }
         }
 
-        let jobs = jobs(&layout, settings.monitor_mode);
+        let mut jobs = jobs(&layout, settings.monitor_mode);
+        // Setting one screen by hand touches only that screen.
+        if let Request::Manual(Manual::Image {
+            monitor: Some(m), ..
+        }) = &req
+            && let Some(mon) = layout.monitors.iter().find(|x| &x.id == m)
+        {
+            jobs = vec![Job {
+                rank: 0,
+                count: 1,
+                monitors: vec![mon.clone()],
+                span: false,
+            }];
+        }
         let ctx = PickCtx {
             settings: &settings,
             ordinal,
@@ -411,9 +429,38 @@ impl Engine {
             }
         };
 
+        // A one-screen choice leaves the other screens on the schedule.
+        let manual = ctx.manual.filter(|m| match m {
+            Manual::Image {
+                monitor: Some(mon), ..
+            } => job.monitors.iter().any(|x| &x.id == mon),
+            _ => true,
+        });
         // Catalogue steps for this job: (slot, rank, count, step).
-        let (base_step, random) = match ctx.manual {
-            Some(Manual::Image { id }) => {
+        let (base_step, random) = match manual {
+            Some(Manual::Image { id, .. }) => {
+                // Shown before (e.g. from History): reuse what we know, which
+                // also covers Image of the Day items the Library can't find.
+                let known = self
+                    .store
+                    .credit(id)
+                    .ok()
+                    .flatten()
+                    .zip(self.store.image_url(id))
+                    .and_then(|(credit, url)| {
+                        Some(sources::Candidate {
+                            id: id.clone(),
+                            credit,
+                            image_url: url::Url::parse(&url).ok()?,
+                            expected_bytes: None,
+                            dims: None,
+                        })
+                    });
+                if let Some(c) = known {
+                    return self
+                        .rt
+                        .block_on(fetch::download(&self.http, &self.store, &c));
+                }
                 let r = self.rt.block_on(async {
                     let c = fetch::library_candidate(
                         &self.http,
@@ -433,7 +480,7 @@ impl Engine {
         };
 
         // The daily source (Image of the Day) leads for the first group.
-        if ctx.manual.is_none()
+        if manual.is_none()
             && ctx.daily_like
             && job.rank == 0
             && ctx.settings.daily_source != DailySource::Catalogue
@@ -586,6 +633,13 @@ impl Engine {
                     ));
                 }
             } else {
+                // A chosen focus other than the centre needs a cropped copy
+                // per screen (macOS's own Fill always centres).
+                let focus = self
+                    .store
+                    .focus(&ready.id)
+                    .filter(|f| (f.0 - 0.5).abs() > 0.01 || (f.1 - 0.5).abs() > 0.01);
+                let mut decoded = None;
                 for m in &job.monitors {
                     let d = imaging::choose_fit(ready.dims, m.px_size, settings.fit);
                     let scaling = match d.fit {
@@ -598,10 +652,33 @@ impl Engine {
                     }
                     s.screens
                         .push((m.id.clone(), m.px_size, format!("{scaling:?}")));
+                    let path = match focus {
+                        Some(f) if scaling == Scaling::Fill && !dry_run => {
+                            if decoded.is_none() {
+                                let src = imaging::Dimensions {
+                                    width: ready.dims.0,
+                                    height: ready.dims.1,
+                                };
+                                let need =
+                                    imaging::decode_long_side_for(src, &targets(job, layout));
+                                decoded = Some(imaging::decode_scaled(&ready.path, need)?);
+                            }
+                            let img = decoded.as_ref().expect("decoded above");
+                            let crop = imaging::geometry::fill_crop_focus(
+                                (f64::from(img.width()), f64::from(img.height())),
+                                (f64::from(m.px_size.0), f64::from(m.px_size.1)),
+                                f,
+                            );
+                            let out = imaging::resize_region(img, crop, m.px_size)?;
+                            self.store
+                                .save_render(&m.id, m.px_size, &imaging::encode_png(&out)?)?
+                        }
+                        _ => ready.path.clone(),
+                    };
                     renders.push((
                         AppliedRender {
                             monitor: m.id.clone(),
-                            path: ready.path.clone(),
+                            path,
                         },
                         scaling,
                     ));
@@ -628,6 +705,7 @@ impl Engine {
         for ((_, ready), entry) in chosen.iter().zip(&rounds) {
             self.store.save_credit(&ready.id, &ready.credit)?;
             self.store.append_history(entry)?;
+            self.save_thumb(ready);
         }
         Ok(shown)
     }
@@ -693,13 +771,24 @@ impl Engine {
         }
         keep.extend(st.queue.iter().chain(&st.ready).map(|q| q.path.clone()));
         self.store.prune_originals(&keep)?;
-        if chosen.iter().any(|(j, _)| j.span) {
-            let in_use: Vec<PathBuf> = keep.clone();
-            self.store
-                .prune_renders(&in_use, 6, Duration::from_secs(24 * 3600))?;
-        } else {
-            let _ = std::fs::remove_dir_all(self.store.renders_dir());
+        // Screen-sized copies (span slices, off-centre crops): keep only what
+        // recent changes still show; drop the folder when nothing is left.
+        let renders = self.store.renders_dir();
+        if renders.exists() {
+            self.store.prune_renders(&keep, 0, Duration::ZERO)?;
+            let _ = std::fs::remove_dir(&renders); // only succeeds when empty
         }
+        // Thumbnails only for recent images.
+        let mut ids: Vec<String> = Vec::new();
+        for e in history.iter().rev() {
+            if !ids.contains(&e.image_id) {
+                ids.push(e.image_id.clone());
+                if ids.len() == THUMBS_KEPT {
+                    break;
+                }
+            }
+        }
+        let _ = self.store.prune_thumbs(&ids);
         let pruned = wallpaper::system_cache::prune_default();
         if pruned.files > 0 {
             tracing::info!(
@@ -758,6 +847,20 @@ impl Engine {
                 })
             })
             .collect()
+    }
+
+    /// A small preview for History (best effort; once per image).
+    fn save_thumb(&self, ready: &Ready) {
+        if self.store.thumb_path(&ready.id).exists() {
+            return;
+        }
+        let r = imaging::decode_scaled(&ready.path, 480)
+            .map_err(anyhow::Error::from)
+            .and_then(|img| Ok(imaging::encode_jpeg(&img, 80)?))
+            .and_then(|jpg| Ok(self.store.save_thumb(&ready.id, &jpg)?));
+        if let Err(e) = r {
+            tracing::info!("no thumbnail for {}: {e:#}", ready.id);
+        }
     }
 
     /// Image ids shown by the last change.
@@ -884,7 +987,7 @@ impl Engine {
         st: &mut State,
     ) {
         let depth = match settings.frequency {
-            Frequency::Daily => settings.queue_depth.min(2),
+            Frequency::Daily => settings.queue_depth.min(1),
             _ => settings.queue_depth,
         };
         if depth == 0 {
@@ -1008,6 +1111,25 @@ fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
             }
         }
     }
+}
+
+/// Which of our images are showing, given the files macOS reports for each
+/// screen of the current desktop (in screen order, without repeats).
+/// Files we didn't set are ignored.
+pub fn images_showing(history: &[HistoryEntry], current: &[PathBuf]) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for path in current {
+        let hit = history
+            .iter()
+            .rev()
+            .find(|e| e.renders.iter().any(|r| same_file(&r.path, path)));
+        if let Some(e) = hit
+            && !ids.contains(&e.image_id)
+        {
+            ids.push(e.image_id.clone());
+        }
+    }
+    ids
 }
 
 pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {

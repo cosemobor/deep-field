@@ -20,6 +20,9 @@ pub struct SearchItem {
     pub title: String,
     pub description: Option<String>,
     pub credit: String,
+    pub keywords: Vec<String>,
+    /// The NASA center that published it (e.g. "JPL", "GSFC").
+    pub center: Option<String>,
     /// `~orig` dimensions when the search result carries them.
     pub dims: Option<(u32, u32)>,
     pub thumb: Option<Url>,
@@ -62,6 +65,8 @@ struct RawData {
     photographer: Option<String>,
     secondary_creator: Option<String>,
     center: Option<String>,
+    #[serde(default)]
+    keywords: Vec<String>,
 }
 #[derive(Deserialize)]
 struct RawLink {
@@ -124,6 +129,8 @@ pub fn parse_search(json: &str) -> Result<SearchPage, SourceError> {
                 ),
                 nasa_id: d.nasa_id,
                 title: clean_text(&d.title),
+                keywords: d.keywords,
+                center: d.center.clone(),
                 description: d.description.map(|s| clean_text(&s)),
                 dims,
                 thumb,

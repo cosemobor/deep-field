@@ -124,6 +124,7 @@ pub fn cached_catalogue(store: &Store) -> Catalogue {
 /// Download (or reuse) a candidate's original and check it is a usable image.
 pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready> {
     let path = store.original_path(&c.id, c.image_url.path());
+    let _ = store.save_image_url(&c.id, c.image_url.as_str());
     if !path.exists() {
         tracing::info!("downloading {}", c.image_url);
         http.download(&c.image_url, &path, validate::MAX_DOWNLOAD_BYTES)

@@ -1,6 +1,7 @@
-//! System events that should trigger a fresh check: waking from sleep and
-//! screens being added, removed or rearranged. (Space switches are
-//! deliberately not observed; see PROJECT_BRIEF.md.)
+//! System events: waking from sleep and screens being added, removed or
+//! rearranged (both trigger a fresh check), and switching desktops (Spaces),
+//! which only refreshes what the menu says is showing. Wallpapers are never
+//! re-applied on a Space switch; see PROJECT_BRIEF.md.
 
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -8,7 +9,8 @@ use std::sync::Arc;
 use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
-    NSApplicationDidChangeScreenParametersNotification, NSWorkspace, NSWorkspaceDidWakeNotification,
+    NSApplicationDidChangeScreenParametersNotification, NSWorkspace,
+    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidWakeNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 
@@ -18,6 +20,7 @@ use crate::WallpaperError;
 pub enum SystemEvent {
     Wake,
     ScreensChanged,
+    SpaceChanged,
 }
 
 /// Call `on_event` (on the main thread) for each event, for the life of the
@@ -31,6 +34,10 @@ pub fn observe(on_event: impl Fn(SystemEvent) + 'static) -> Result<(), Wallpaper
     let wake = {
         let f = on_event.clone();
         RcBlock::new(move |_: NonNull<NSNotification>| f(SystemEvent::Wake))
+    };
+    let space = {
+        let f = on_event.clone();
+        RcBlock::new(move |_: NonNull<NSNotification>| f(SystemEvent::SpaceChanged))
     };
     let screens = {
         let f = on_event.clone();
@@ -51,8 +58,14 @@ pub fn observe(on_event: impl Fn(SystemEvent) + 'static) -> Result<(), Wallpaper
             Some(&queue),
             &screens,
         );
+        let t3 = workspace_center.addObserverForName_object_queue_usingBlock(
+            Some(NSWorkspaceActiveSpaceDidChangeNotification),
+            None,
+            Some(&queue),
+            &space,
+        );
         // Observers live as long as the app.
-        std::mem::forget((t1, t2));
+        std::mem::forget((t1, t2, t3));
     }
     Ok(())
 }

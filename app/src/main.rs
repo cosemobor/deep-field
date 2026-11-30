@@ -1,6 +1,9 @@
 //! NASA Wallpapers (unofficial): the menu-bar app.
 //!
-//! * Menu-bar only (no Dock icon), one copy at a time, launches at login.
+//! * Lives in the menu bar (a Dock icon only while its window is open), one
+//!   copy at a time, launches at login.
+//! * The menu has quick actions; everything else is in the main window
+//!   ([`window`]).
 //! * A worker thread owns the [`engine::Engine`] and checks the schedule every
 //!   minute; all network work happens there.
 //! * AppKit calls (screens, setting the wallpaper) must run on the main
@@ -16,50 +19,56 @@ use chrono::{Local, Timelike, Utc};
 use display::{Layout, MonitorId};
 use engine::{Engine, Manual, Options, Outcome, Request, State};
 use scheduler::Frequency;
-use store::{MonitorMode, Store};
+use store::Store;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{ActivationPolicy, AppHandle, Manager, RunEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tauri_plugin_opener::OpenerExt;
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
+mod library;
 mod settings;
 mod updater;
+mod window;
 
-const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by NASA.";
 const MAX_TITLE: usize = 60;
 
 /// What the worker can be asked to do.
-enum Cmd {
+pub(crate) enum Cmd {
     /// Check the schedule (also sent after a settings change).
     Tick,
     Next,
     Random,
+    /// Set a specific Library image (all screens, or one), then reply.
+    SetImage {
+        id: String,
+        monitor: Option<String>,
+        reply: mpsc::Sender<Result<(), String>>,
+    },
     /// The Mac woke: check once the network is likely back.
     Wake,
     /// Screens were added, removed or rearranged: check once they settle.
     Screens,
+    /// Switched desktop (Space): update what the menu says is showing.
+    Refresh,
 }
 
 /// Menu items that change at runtime. Cheap to clone (shared handles).
 #[derive(Clone)]
-struct Handles {
+pub(crate) struct Handles {
+    menu: Menu<Wry>,
     now: MenuItem<Wry>,
-    about: MenuItem<Wry>,
     next: MenuItem<Wry>,
     random: MenuItem<Wry>,
     freq: Vec<(Frequency, CheckMenuItem<Wry>)>,
-    modes: Vec<(MonitorMode, CheckMenuItem<Wry>)>,
-    cats: Vec<(String, CheckMenuItem<Wry>)>,
-    login: CheckMenuItem<Wry>,
+    freq_menu: Submenu<Wry>,
+    /// Added above Quit only when an update is available.
     update: MenuItem<Wry>,
 }
 
-struct AppState {
+pub(crate) struct AppState {
     tx: Mutex<Sender<Cmd>>,
     handles: Mutex<Option<Handles>>,
-    about_url: Mutex<Option<String>>,
     /// An update found by the last check, ready to install.
     update: Mutex<Option<tauri_plugin_updater::Update>>,
     store: Store,
@@ -85,8 +94,8 @@ fn main() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Opened again while running: show Settings.
-            settings::open(app, false);
+            // Opened again while running: show the window.
+            window::open(app, "collection");
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -97,7 +106,6 @@ fn main() {
         .manage(AppState {
             tx: Mutex::new(tx),
             handles: Mutex::new(None),
-            about_url: Mutex::new(None),
             update: Mutex::new(None),
             store: store.clone(),
         })
@@ -108,11 +116,40 @@ fn main() {
             settings::clear_downloads,
             settings::open_link,
             settings::quit_app,
+            settings::now_showing,
+            settings::next_image,
+            settings::random_image,
+            settings::check_updates,
+            settings::install_update,
+            settings::show_view,
+            library::library_screens,
+            library::library_categories,
+            library::library_collection,
+            library::library_search,
+            library::library_missions,
+            library::library_dims,
+            library::library_set,
+            library::library_focus,
         ])
+        .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
+        .register_uri_scheme_protocol("thumb", |ctx, req| {
+            // History thumbnails: thumb://localhost/<image id>
+            let id = percent_decode(req.uri().path().trim_start_matches('/'));
+            let path = ctx.app_handle().state::<AppState>().store.thumb_path(&id);
+            let resp = tauri::http::Response::builder();
+            match std::fs::read(path) {
+                Ok(bytes) => resp
+                    .header("Content-Type", "image/jpeg")
+                    .header("Cache-Control", "max-age=3600")
+                    .body(bytes),
+                Err(_) => resp.status(404).body(Vec::new()),
+            }
+            .expect("valid response")
+        })
         .setup(move |app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
             if misplaced {
-                settings::open_page(app.handle(), "index.html?move=1");
+                window::open_move(app.handle());
                 return Ok(());
             }
             if first_run {
@@ -124,7 +161,7 @@ fn main() {
             observe_system(app.handle());
             updater::start(app.handle());
             if first_run {
-                settings::open(app.handle(), true);
+                window::open_welcome(app.handle());
             }
             let rx = rx.lock().unwrap().take().expect("setup runs once");
             let handle = app.handle().clone();
@@ -155,6 +192,26 @@ fn is_misplaced(exe: &str) -> bool {
     exe.contains("/AppTranslocation/") || exe.starts_with("/Volumes/")
 }
 
+/// Decode %XX escapes in a URL path segment.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%'
+            && i + 2 < b.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+        {
+            out.push(v);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 // ---------- menu ----------
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -162,9 +219,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let settings = state.store.settings().unwrap_or_default();
 
     let now = MenuItem::with_id(app, "now", "Fetching today's image…", false, None::<&str>)?;
-    let about = MenuItem::with_id(app, "about", "About this image", false, None::<&str>)?;
     let next = MenuItem::with_id(app, "next", "Next image", true, None::<&str>)?;
     let random = MenuItem::with_id(app, "random", "Random image", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Browse images…", true, None::<&str>)?;
 
     let freq_items = [
         (Frequency::Off, "Off (manual only)"),
@@ -186,121 +243,27 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     let freq_menu = Submenu::with_items(
         app,
-        "Change wallpaper",
+        freq_label(settings.frequency),
         true,
         &freq
             .iter()
             .map(|(_, i)| i as &dyn tauri::menu::IsMenuItem<Wry>)
             .collect::<Vec<_>>(),
     )?;
-
-    let mode_items = [
-        (MonitorMode::Same, "Same image on every screen"),
-        (MonitorMode::PerMonitor, "Different image on each screen"),
-        (MonitorMode::Span, "One image across all screens"),
-    ];
-    let mut modes = Vec::new();
-    for (m, label) in mode_items {
-        let item = CheckMenuItem::with_id(
-            app,
-            format!("mode:{}", enum_id(&m)),
-            label,
-            true,
-            settings.monitor_mode == m,
-            None::<&str>,
-        )?;
-        modes.push((m, item));
-    }
-    let mode_menu = Submenu::with_items(
-        app,
-        "Screens",
-        true,
-        &modes
-            .iter()
-            .map(|(_, i)| i as &dyn tauri::menu::IsMenuItem<Wry>)
-            .collect::<Vec<_>>(),
-    )?;
-
-    let catalogue = engine::fetch::cached_catalogue(&state.store);
-    let mut cats = Vec::new();
-    for c in &catalogue.categories {
-        let on = settings.categories.is_empty() || settings.categories.contains(&c.id);
-        let item = CheckMenuItem::with_id(
-            app,
-            format!("cat:{}", c.id),
-            &c.name,
-            true,
-            on,
-            None::<&str>,
-        )?;
-        cats.push((c.id.clone(), item));
-    }
-    let cat_menu = Submenu::with_items(
-        app,
-        "Categories",
-        true,
-        &cats
-            .iter()
-            .map(|(_, i)| i as &dyn tauri::menu::IsMenuItem<Wry>)
-            .collect::<Vec<_>>(),
-    )?;
-
-    let login = CheckMenuItem::with_id(
-        app,
-        "login",
-        "Launch at login",
-        true,
-        app.autolaunch().is_enabled().unwrap_or(false),
-        None::<&str>,
-    )?;
-    let open_settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-    let update = MenuItem::with_id(app, "update", updater::IDLE_TEXT, true, None::<&str>)?;
-    let spaces = MenuItem::with_id(
-        app,
-        "spaces",
-        "Changes apply to the desktop you're on",
-        false,
-        None::<&str>,
-    )?;
-    let disclaimer = MenuItem::with_id(app, "disclaimer", DISCLAIMER, false, None::<&str>)?;
-    let version = MenuItem::with_id(
-        app,
-        "version",
-        format!(
-            "NASA Wallpapers (unofficial) v{}",
-            app.package_info().version
-        ),
-        false,
-        None::<&str>,
-    )?;
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        "Quit NASA Wallpapers",
-        true,
-        Some("CmdOrCtrl+Q"),
-    )?;
+    let update = MenuItem::with_id(app, "update", "Update available", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit NASA Wallpapers", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
 
     let menu = Menu::with_items(
         app,
         &[
             &now,
-            &about,
-            &sep()?,
             &next,
             &random,
+            &open,
             &sep()?,
             &freq_menu,
-            &cat_menu,
-            &mode_menu,
-            &login,
-            &open_settings,
-            &spaces,
             &sep()?,
-            &version,
-            &update,
-            &disclaimer,
             &quit,
         ],
     )?;
@@ -316,14 +279,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
 
     *state.handles.lock().unwrap() = Some(Handles {
+        menu,
         now,
-        about,
         next,
         random,
         freq,
-        modes,
-        cats,
-        login,
+        freq_menu,
         update,
     });
     Ok(())
@@ -335,21 +296,11 @@ fn on_menu(app: &AppHandle, id: &str) {
         let _ = state.tx.lock().unwrap().send(c);
     };
     match id {
+        "now" => window::open(app, "collection"),
         "next" => send(Cmd::Next),
-        "settings" => settings::open(app, false),
-        "update" => updater::clicked(app),
         "random" => send(Cmd::Random),
-        "about" => {
-            if let Some(url) = state.about_url.lock().unwrap().clone() {
-                let _ = app.opener().open_url(url, None::<&str>);
-            }
-        }
-        "login" => {
-            let al = app.autolaunch();
-            let on = al.is_enabled().unwrap_or(false);
-            let _ = if on { al.disable() } else { al.enable() };
-            sync_login_check(app, al.is_enabled().unwrap_or(!on));
-        }
+        "open" => window::open(app, "collection"),
+        "update" => updater::clicked(app),
         "quit" => app.exit(0),
         other => {
             if let Some(f) = other.strip_prefix("freq:") {
@@ -358,42 +309,12 @@ fn on_menu(app: &AppHandle, id: &str) {
                         s.frequency = v;
                     }
                 });
-            } else if let Some(m) = other.strip_prefix("mode:") {
-                update_settings(app, |s| {
-                    if let Some(v) = from_id(m) {
-                        s.monitor_mode = v;
-                    }
-                });
-            } else if let Some(c) = other.strip_prefix("cat:") {
-                let all: Vec<String> = handles(app)
-                    .map(|h| h.cats.iter().map(|(id, _)| id.clone()).collect())
-                    .unwrap_or_default();
-                update_settings(app, |s| {
-                    let mut on: Vec<String> = if s.categories.is_empty() {
-                        all.clone()
-                    } else {
-                        s.categories.clone()
-                    };
-                    if let Some(i) = on.iter().position(|x| x == c) {
-                        if on.len() > 1 {
-                            on.remove(i); // at least one category stays on
-                        }
-                    } else {
-                        on.push(c.to_owned());
-                    }
-                    on.sort();
-                    s.categories = if on.len() == all.len() {
-                        Vec::new()
-                    } else {
-                        on
-                    };
-                });
             }
         }
     }
 }
 
-/// Change settings, refresh the check marks and let the worker re-apply.
+/// Change settings, refresh the menu and window, and let the worker re-apply.
 pub(crate) fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settings)) {
     let state = app.state::<AppState>();
     let mut s = state.store.settings().unwrap_or_default();
@@ -405,14 +326,20 @@ pub(crate) fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settin
         for (v, item) in &h.freq {
             let _ = item.set_checked(*v == s.frequency);
         }
-        for (v, item) in &h.modes {
-            let _ = item.set_checked(*v == s.monitor_mode);
-        }
-        for (id, item) in &h.cats {
-            let _ = item.set_checked(s.categories.is_empty() || s.categories.contains(id));
-        }
+        let _ = h.freq_menu.set_text(freq_label(s.frequency));
     }
+    window::changed(app);
     let _ = state.tx.lock().unwrap().send(Cmd::Tick);
+}
+
+/// The automatic-change submenu's title, showing the current setting.
+fn freq_label(f: Frequency) -> &'static str {
+    match f {
+        Frequency::Off => "Automatic change: Off",
+        Frequency::Hourly => "Automatic change: Hourly",
+        Frequency::Every3h => "Automatic change: Every 3 hours",
+        Frequency::Daily => "Automatic change: Daily",
+    }
 }
 
 fn enum_id<T: serde::Serialize>(v: &T) -> String {
@@ -449,7 +376,7 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         }
     };
     let setter = MainThreadSetter { app: app.clone() };
-    refresh_now_showing(&app, &state.store, None);
+    refresh_now_showing(&app, &setter, None);
     let mut cmd = Some(Cmd::Tick); // check right away at launch
     // A check due soon after a system event.
     let mut soon: Option<Instant> = None;
@@ -457,6 +384,10 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         match cmd.take() {
             Some(Cmd::Wake) => soon = Some(Instant::now() + Duration::from_secs(5)),
             Some(Cmd::Screens) => soon = Some(Instant::now() + Duration::from_millis(1500)),
+            Some(Cmd::Refresh) => {
+                refresh_now_showing(&app, &setter, None);
+                window::desktop_changed(&app);
+            }
             Some(c) => run_once(&app, &engine, &setter, c),
             None => {}
         }
@@ -481,7 +412,16 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
 /// Handle one Tick/Next/Random.
 fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cmd) {
     let state = app.state::<AppState>();
+    let mut reply = None;
     let (req, busy) = match cmd {
+        Cmd::SetImage {
+            id,
+            monitor,
+            reply: r,
+        } => {
+            reply = Some(r);
+            (Request::Manual(Manual::Image { id, monitor }), true)
+        }
         Cmd::Next => {
             let step = match State::load(&state.store).manual.map(|m| m.manual) {
                 Some(Manual::Next { step }) => step + 1,
@@ -500,6 +440,7 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
     };
     set_busy(app, busy);
     let mut applied = false;
+    let mut result: Result<(), String> = Ok(());
     let problem = match engine.run(setter, req, &Options::default()) {
         Ok(Outcome::Applied(_)) => {
             applied = true;
@@ -507,19 +448,25 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
         }
         Ok(Outcome::Skipped(why)) => {
             tracing::debug!("{why}");
+            result = Err(why);
             None
         }
         Ok(Outcome::Deferred(why)) => {
             tracing::warn!("{why}");
+            result = Err(why);
             Some("Offline — showing the last image")
         }
         Err(e) => {
             tracing::error!("{e:#}");
+            result = Err(format!("{e:#}"));
             Some("Couldn't change the wallpaper")
         }
     };
+    if let Some(r) = reply {
+        let _ = r.send(result);
+    }
     set_busy(app, false);
-    refresh_now_showing(app, &state.store, problem);
+    refresh_now_showing(app, setter, problem);
     // Download the next Next/Random images now, so those presses are instant.
     if (applied || State::load(&state.store).random_seed.is_none())
         && let Err(e) = engine.prepare(setter)
@@ -540,17 +487,11 @@ fn observe_system(app: &AppHandle) {
         let _ = tx.send(match e {
             wallpaper::observe::SystemEvent::Wake => Cmd::Wake,
             wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
+            wallpaper::observe::SystemEvent::SpaceChanged => Cmd::Refresh,
         });
     });
     if let Err(e) = r {
         tracing::warn!("cannot watch for wake and screen changes: {e}");
-    }
-}
-
-/// Keep the menu's "Launch at login" tick in step.
-pub(crate) fn sync_login_check(app: &AppHandle, on: bool) {
-    if let Some(h) = handles(app) {
-        let _ = h.login.set_checked(on);
     }
 }
 
@@ -571,17 +512,27 @@ fn set_busy(app: &AppHandle, busy: bool) {
     }
 }
 
-/// Update "Now showing" and "About this image" from the last change.
-fn refresh_now_showing(app: &AppHandle, store: &Store, problem: Option<&str>) {
+/// Update the menu's "Now showing" line (and tell the window).
+fn refresh_now_showing(app: &AppHandle, setter: &MainThreadSetter, problem: Option<&str>) {
     let state = app.state::<AppState>();
+    let store = &state.store;
     let history = store.history().unwrap_or_default();
-    let last = history.last().map(|e| e.applied_at);
-    let credits: Vec<sources::Credit> = history
+    // What this desktop (Space) actually shows, screen by screen.
+    let current: Vec<PathBuf> = setter
+        .layout()
+        .map(|l| {
+            l.ranked()
+                .into_iter()
+                .filter_map(|m| setter.current(&m.id).ok().flatten())
+                .collect()
+        })
+        .unwrap_or_default();
+    let credits: Vec<sources::Credit> = engine::images_showing(&history, &current)
         .iter()
-        .filter(|e| Some(e.applied_at) == last)
-        .filter_map(|e| store.credit(&e.image_id).ok().flatten())
+        .filter_map(|id| store.credit(id).ok().flatten())
         .collect();
     let text = match (credits.first(), problem) {
+        (_, Some(p)) => p.to_owned(),
         (Some(c), None) => {
             let more = if credits.len() > 1 {
                 format!(" (+{} more)", credits.len() - 1)
@@ -590,14 +541,15 @@ fn refresh_now_showing(app: &AppHandle, store: &Store, problem: Option<&str>) {
             };
             menu_text(&format!("{} — {}{more}", c.title, c.credit))
         }
-        (_, Some(p)) => p.to_owned(),
-        (None, None) => "Fetching today's image…".to_owned(),
+        (None, None) if history.is_empty() => "Fetching today's image…".to_owned(),
+        (None, None) => "This desktop isn't showing a NASA image".to_owned(),
     };
-    *state.about_url.lock().unwrap() = credits.first().map(|c| c.source_url.to_string());
     if let Some(h) = handles(app) {
         let _ = h.now.set_text(text);
-        let _ = h.about.set_enabled(!credits.is_empty());
+        // Clicking what's showing opens it in the window.
+        let _ = h.now.set_enabled(!credits.is_empty());
     }
+    window::changed(app);
 }
 
 // ---------- main-thread bridge ----------
@@ -649,6 +601,7 @@ impl WallpaperSetter for MainThreadSetter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use store::MonitorMode;
 
     #[test]
     fn menu_text_escapes_and_truncates() {
@@ -677,6 +630,12 @@ mod tests {
         ] {
             assert_eq!(from_id::<MonitorMode>(&enum_id(&m)), Some(m));
         }
+    }
+
+    #[test]
+    fn percent_decoding() {
+        assert_eq!(percent_decode("iotd%3Aa%20b%2Fc"), "iotd:a b/c");
+        assert_eq!(percent_decode("PIA1%"), "PIA1%");
     }
 
     #[test]

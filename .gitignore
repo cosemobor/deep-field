@@ -2,6 +2,8 @@
 target/
 node_modules/
 dist/
+# ...except the app's hand-written pages (they are source, not build output)
+!app/dist/
 
 # Secrets: never commit these
 *.key

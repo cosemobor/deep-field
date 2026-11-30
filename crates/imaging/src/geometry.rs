@@ -27,6 +27,20 @@ pub fn fill_crop(src: (f64, f64), target: (f64, f64), pos: f64) -> RectF {
     RectF::new((src.0 - cw) * pos, (src.1 - ch) * pos, cw, ch)
 }
 
+/// Like [`fill_crop`], but positioned by a focus point: `focus` (each 0–1)
+/// places the crop along both axes (0.5, 0.5 = centred, like macOS's Fill).
+/// Only the axis that overflows moves.
+pub fn fill_crop_focus(src: (f64, f64), target: (f64, f64), focus: (f64, f64)) -> RectF {
+    let s = (target.0 / src.0).max(target.1 / src.1);
+    let (cw, ch) = (target.0 / s, target.1 / s);
+    RectF::new(
+        (src.0 - cw) * focus.0.clamp(0.0, 1.0),
+        (src.1 - ch) * focus.1.clamp(0.0, 1.0),
+        cw,
+        ch,
+    )
+}
+
 /// Where the whole source sits inside the target for Fit (centred, letterboxed),
 /// scaled by at most `max_scale`. Returned in target pixels.
 pub fn fit_rect(src: (f64, f64), target: (f64, f64), max_scale: f64) -> RectF {

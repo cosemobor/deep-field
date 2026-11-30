@@ -14,6 +14,10 @@ use crate::ImagingError;
 /// Largest source we will attempt (in megapixels, after orientation).
 pub const MAX_SOURCE_MEGAPIXELS: u64 = 1_000;
 
+/// Largest decode we will produce. Three 6K screens spanned need about 60 MP,
+/// so this leaves room while keeping memory to a few hundred MB.
+pub const MAX_DECODED_MEGAPIXELS: u64 = 120;
+
 /// Pixel dimensions as displayed (orientation applied).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Dimensions {
@@ -49,6 +53,7 @@ pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, Imagin
     if u64::from(dims.width) * u64::from(dims.height) > MAX_SOURCE_MEGAPIXELS * 1_000_000 {
         return Err(ImagingError::TooLarge(dims.width, dims.height));
     }
+    let max_long_side = capped_long_side(dims, max_long_side);
     #[cfg(target_os = "macos")]
     {
         mac::decode_scaled(path, max_long_side)
@@ -57,6 +62,21 @@ pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, Imagin
     {
         portable::decode_scaled(path, max_long_side)
     }
+}
+
+/// Shrink a requested long side so the decoded image stays within
+/// [`MAX_DECODED_MEGAPIXELS`] (very wide or tall sources could otherwise ask
+/// for gigabytes).
+pub fn capped_long_side(src: Dimensions, max_long_side: u32) -> u32 {
+    let long = f64::from(src.long_side().max(1));
+    let target = f64::from(max_long_side.min(src.long_side()).max(1));
+    let area = f64::from(src.width) * f64::from(src.height);
+    let decoded = area * (target / long).powi(2);
+    let cap = (MAX_DECODED_MEGAPIXELS * 1_000_000) as f64;
+    if decoded <= cap {
+        return target as u32;
+    }
+    ((long * (cap / area).sqrt()).floor() as u32).max(1)
 }
 
 /// How large to decode a source so every target can be rendered sharply:
@@ -124,7 +144,13 @@ mod mac {
             )
         };
         let (w, h) = match (w, h) {
-            (Some(w), Some(h)) if w > 0 && h > 0 => (w as u32, h as u32),
+            (Some(w), Some(h))
+                if let (Ok(w), Ok(h)) = (u32::try_from(w), u32::try_from(h))
+                    && w > 0
+                    && h > 0 =>
+            {
+                (w, h)
+            }
             _ => {
                 return Err(ImagingError::Decode(format!(
                     "no dimensions in {}",
@@ -178,7 +204,14 @@ mod mac {
         if w == 0 || h == 0 {
             return Err(ImagingError::Decode("empty image".into()));
         }
-        let mut rgbx = vec![0u8; w * h * 4];
+        let len = w
+            .checked_mul(h)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or(ImagingError::TooLarge(w as u32, h as u32))?;
+        let mut rgbx = Vec::new();
+        rgbx.try_reserve_exact(len)
+            .map_err(|_| ImagingError::TooLarge(w as u32, h as u32))?;
+        rgbx.resize(len, 0);
         // SAFETY: static colour space name.
         let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))
             .ok_or_else(|| ImagingError::Decode("no sRGB colour space".into()))?;
@@ -288,6 +321,24 @@ mod portable {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decode_size_is_capped_for_extreme_shapes() {
+        let wide = Dimensions {
+            width: 200_000,
+            height: 5_000,
+        };
+        let long = capped_long_side(wide, u32::MAX);
+        let decoded = f64::from(long) * f64::from(long) * 5_000.0 / 200_000.0;
+        assert!(decoded <= (MAX_DECODED_MEGAPIXELS * 1_000_000) as f64);
+        // Ordinary photos are untouched.
+        let photo = Dimensions {
+            width: 8256,
+            height: 5504,
+        };
+        assert_eq!(capped_long_side(photo, 6016), 6016);
+        assert_eq!(capped_long_side(photo, 99_999), 8256);
+    }
 
     #[test]
     fn decode_size_follows_the_most_demanding_target() {

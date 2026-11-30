@@ -201,15 +201,26 @@ pub fn clear_downloads(app: AppHandle) -> Result<View, String> {
     view(&app)
 }
 
-/// Open a web link in the browser (https only).
+/// Open a web link in the browser: NASA pages and this project's GitHub only.
 #[tauri::command]
 pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
-    if !url.starts_with("https://") {
-        return Err("only https links".into());
+    if !link_allowed(&url) {
+        return Err("only NASA and project links".into());
     }
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+fn link_allowed(url: &str) -> bool {
+    let Ok(u) = url::Url::parse(url) else {
+        return false;
+    };
+    sources::validate::is_nasa_url(&u)
+        || (u.scheme() == "https"
+            && u.host_str() == Some("github.com")
+            && (u.path() == "/cosemobor/deep-field"
+                || u.path().starts_with("/cosemobor/deep-field/")))
 }
 
 #[tauri::command]
@@ -325,8 +336,12 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 
 /// Show a section of the window (used by links inside it).
 #[tauri::command]
-pub fn show_view(app: AppHandle, view: String) {
+pub fn show_view(app: AppHandle, view: String) -> Result<(), String> {
+    if !matches!(view.as_str(), "collection" | "settings") {
+        return Err(format!("unknown view: {view}"));
+    }
     window::open(&app, &view);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -337,5 +352,22 @@ mod tests {
     fn thumb_urls_escape_ids() {
         assert!(thumb_url("PIA12345").ends_with("/PIA12345"));
         assert!(thumb_url("iotd:a b/c").ends_with("/iotd%3Aa%20b%2Fc"));
+    }
+
+    #[test]
+    fn only_nasa_and_project_links_open() {
+        assert!(link_allowed("https://images.nasa.gov/details/PIA12345"));
+        assert!(link_allowed("https://www.nasa.gov/image-detail/x/"));
+        assert!(link_allowed(
+            "https://github.com/cosemobor/deep-field/issues"
+        ));
+        assert!(!link_allowed("https://github.com/someone-else/repo"));
+        assert!(!link_allowed(
+            "https://github.com/cosemobor/deep-field-evil"
+        ));
+        assert!(!link_allowed("https://example.com/"));
+        assert!(!link_allowed("http://www.nasa.gov/"));
+        assert!(!link_allowed("file:///etc/passwd"));
+        assert!(!link_allowed("not a url"));
     }
 }

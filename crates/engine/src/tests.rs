@@ -193,7 +193,7 @@ fn same_mode_sets_the_original_on_every_screen() {
         .map(|j| (j, r.clone()))
         .collect();
     let shown = e
-        .apply(&s, &l, &Settings::default(), &chosen, false, None)
+        .apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     let set = s.set.borrow();
     assert_eq!(set.len(), 2);
@@ -217,7 +217,7 @@ fn small_image_is_fitted_not_cropped() {
     let s = FakeSetter::new(l.clone());
     let r = ready(d.path(), "PIA14417", 2800, 1400);
     let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     assert_eq!(s.set.borrow()[0].2, Scaling::Fit);
 }
@@ -232,7 +232,7 @@ fn per_monitor_mode_sets_each_screen_its_own_image() {
         (js[0].clone(), ready(d.path(), "A", 6000, 2000)),
         (js[1].clone(), ready(d.path(), "B", 4000, 3000)),
     ];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     let set = s.set.borrow();
     assert_eq!(set[0].0, "ULTRAWIDE");
@@ -249,7 +249,7 @@ fn span_mode_writes_one_exact_size_slice_per_screen() {
     let s = FakeSetter::new(l.clone());
     let r = ready(d.path(), "PANO", 3000, 700);
     let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     let set = s.set.borrow();
     assert_eq!(set.len(), 2);
@@ -269,7 +269,7 @@ fn dry_run_sets_nothing_and_writes_nothing() {
     let r = ready(d.path(), "PANO", 3000, 700);
     let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
     let shown = e
-        .apply(&s, &l, &Settings::default(), &chosen, true, None)
+        .apply(&s, &l, &Settings::default(), &chosen, true, None, None)
         .unwrap();
     assert_eq!(shown[0].screens.len(), 2);
     assert!(s.set.borrow().is_empty());
@@ -341,7 +341,7 @@ fn laptop() -> Layout {
 /// under `settings`.
 fn show(e: &Engine, s: &FakeSetter, l: &Layout, settings: &Settings, r: &Ready) {
     let chosen = vec![(jobs(l, settings.monitor_mode).remove(0), r.clone())];
-    e.apply(s, l, settings, &chosen, false, None).unwrap();
+    e.apply(s, l, settings, &chosen, false, None, None).unwrap();
     State {
         applied: Some(state::Applied {
             slot: Slot::now(settings.frequency).map(|s| s.id()),
@@ -447,13 +447,13 @@ fn a_chosen_focus_crops_a_copy_and_centre_uses_the_original() {
     let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
 
     // Centred (the default): the original, scaled by macOS.
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().1, r.path);
 
     // Focus on the left: a screen-sized copy of that part.
     e.store().set_focus("WIDE", Some((0.0, 0.5))).unwrap();
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
     assert!(path.starts_with(e.store().renders_dir()));
@@ -465,7 +465,50 @@ fn a_chosen_focus_crops_a_copy_and_centre_uses_the_original() {
 
     // Back to centre: the original again.
     e.store().set_focus("WIDE", None).unwrap();
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None)
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
         .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+}
+
+#[test]
+fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    // Far too small for the laptop (Auto would letterbox it).
+    let r = ready(d.path(), "SMALL", 1600, 1000);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
+
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .unwrap();
+    assert_eq!(s.set.borrow().last().unwrap().2, Scaling::Fit);
+
+    // Picked by hand: Fill, enlarged.
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        Some("SMALL"),
+    )
+    .unwrap();
+    assert_eq!(s.set.borrow().last().unwrap().2, Scaling::Fill);
+
+    // With a chosen part: a screen-sized copy of that part.
+    e.store().set_focus("SMALL", Some((0.0, 0.0))).unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        Some("SMALL"),
+    )
+    .unwrap();
+    let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
+    assert_eq!(scaling, Scaling::Fill);
+    assert_eq!(imaging::probe(&path).unwrap().tuple(), (3456, 2234));
 }

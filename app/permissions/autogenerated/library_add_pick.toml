@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-add-pick"
+description = "Enables the library_add_pick command without any pre-configured scope."
+commands.allow = ["library_add_pick"]
+
+[[permission]]
+identifier = "deny-library-add-pick"
+description = "Denies the library_add_pick command without any pre-configured scope."
+commands.deny = ["library_add_pick"]

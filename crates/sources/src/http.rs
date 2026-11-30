@@ -6,6 +6,8 @@
 //!   `Retry-After`, never retried in a loop.
 //! * Downloads stream to `<dest>.part` with a hard size cap and are renamed
 //!   into place only when complete, so a half-written file is never used.
+//! * Redirects are followed only to https NASA (or GitHub raw) hosts, text
+//!   bodies are capped, and a download has an overall deadline.
 
 use std::path::Path;
 use std::time::Duration;
@@ -35,6 +37,16 @@ impl Http {
             .user_agent(USER_AGENT)
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(60))
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= 10 {
+                    attempt.error("too many redirects")
+                } else if crate::validate::is_trusted_host(attempt.url()) {
+                    attempt.follow()
+                } else {
+                    let to = attempt.url().to_string();
+                    attempt.error(format!("redirect to an untrusted host: {to}"))
+                }
+            }))
             .build()
             .map_err(|e| SourceError::Network(e.to_string()))?;
         Ok(Self {
@@ -102,10 +114,20 @@ impl Http {
     pub async fn get_text(&self, url: &Url) -> Result<String, SourceError> {
         let resp = self.send(url, Some(Duration::from_secs(30))).await?;
         let status = resp.status();
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| SourceError::Network(e.to_string()))?;
+        let limit = crate::validate::MAX_TEXT_BYTES;
+        if resp.content_length().is_some_and(|n| n > limit as u64) {
+            return Err(SourceError::Rejected(format!("response too large: {url}")));
+        }
+        let mut bytes = Vec::new();
+        let mut stream = resp.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| SourceError::Network(e.to_string()))?;
+            if bytes.len() + chunk.len() > limit {
+                return Err(SourceError::Rejected(format!("response too large: {url}")));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let body = String::from_utf8_lossy(&bytes).into_owned();
         if status.is_client_error() && body.trim().is_empty() {
             return Err(SourceError::Http {
                 status: status.as_u16(),
@@ -160,35 +182,63 @@ impl Http {
                 .map_err(SourceError::Io)?;
         }
         let part = dest.with_extension("part");
-        let mut file = tokio::fs::File::create(&part)
-            .await
-            .map_err(SourceError::Io)?;
-        let mut stream = resp.bytes_stream();
-        let mut written: u64 = 0;
-        // A stalled transfer is a failure, not an endless wait.
-        while let Some(chunk) = tokio::time::timeout(Duration::from_secs(60), stream.next())
-            .await
-            .map_err(|_| SourceError::Network("download stalled".into()))?
+        // A slow trickle is a failure too: the whole transfer has a deadline.
+        let result = match tokio::time::timeout(
+            DOWNLOAD_DEADLINE,
+            stream_to(resp, &part, max_bytes),
+        )
+        .await
         {
-            let chunk = chunk.map_err(|e| SourceError::Network(e.to_string()))?;
-            written += chunk.len() as u64;
-            if written > max_bytes {
-                drop(file);
+            Ok(r) => r,
+            Err(_) => Err(SourceError::Network("download took too long".into())),
+        };
+        let written = match result {
+            Ok(n) => n,
+            Err(e) => {
                 let _ = tokio::fs::remove_file(&part).await;
-                return Err(SourceError::Rejected(format!(
-                    "file exceeded {} MB",
-                    max_bytes / 1_048_576
-                )));
+                return Err(e);
             }
-            file.write_all(&chunk).await.map_err(SourceError::Io)?;
+        };
+        if let Err(e) = tokio::fs::rename(&part, dest).await {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(SourceError::Io(e));
         }
-        file.flush().await.map_err(SourceError::Io)?;
-        drop(file);
-        tokio::fs::rename(&part, dest)
-            .await
-            .map_err(SourceError::Io)?;
         Ok(written)
     }
+}
+
+/// Longest a single download may take (the largest image, ~200 MB, needs
+/// about 15 minutes at 2 Mbit/s).
+const DOWNLOAD_DEADLINE: Duration = Duration::from_secs(30 * 60);
+
+/// Write the body to `part`, enforcing the size cap and a per-chunk stall timeout.
+async fn stream_to(
+    resp: reqwest::Response,
+    part: &Path,
+    max_bytes: u64,
+) -> Result<u64, SourceError> {
+    let mut file = tokio::fs::File::create(part)
+        .await
+        .map_err(SourceError::Io)?;
+    let mut stream = resp.bytes_stream();
+    let mut written: u64 = 0;
+    // A stalled transfer is a failure, not an endless wait.
+    while let Some(chunk) = tokio::time::timeout(Duration::from_secs(60), stream.next())
+        .await
+        .map_err(|_| SourceError::Network("download stalled".into()))?
+    {
+        let chunk = chunk.map_err(|e| SourceError::Network(e.to_string()))?;
+        written += chunk.len() as u64;
+        if written > max_bytes {
+            return Err(SourceError::Rejected(format!(
+                "file exceeded {} MB",
+                max_bytes / 1_048_576
+            )));
+        }
+        file.write_all(&chunk).await.map_err(SourceError::Io)?;
+    }
+    file.flush().await.map_err(SourceError::Io)?;
+    Ok(written)
 }
 
 #[cfg(test)]
@@ -232,6 +282,42 @@ mod tests {
             Err(SourceError::RateLimited { retry_after_secs }) => assert_eq!(retry_after_secs, 120),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn redirects_to_untrusted_hosts_are_refused() {
+        let server = MockServer::start().await;
+        Mock::given(path("/r"))
+            .respond_with(
+                ResponseTemplate::new(302).insert_header("location", "https://example.com/x.jpg"),
+            )
+            .mount(&server)
+            .await;
+        let http = Http::new().unwrap().fast_retries();
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("x.jpg");
+        assert!(http.get_text(&url(&server, "/r")).await.is_err());
+        assert!(
+            http.download(&url(&server, "/r"), &dest, 10_000)
+                .await
+                .is_err()
+        );
+        assert!(!dest.exists() && !dest.with_extension("part").exists());
+    }
+
+    #[tokio::test]
+    async fn oversized_text_is_refused() {
+        let server = MockServer::start().await;
+        let big = "x".repeat(crate::validate::MAX_TEXT_BYTES + 1);
+        Mock::given(path("/big"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(big))
+            .mount(&server)
+            .await;
+        let http = Http::new().unwrap().fast_retries();
+        assert!(matches!(
+            http.get_text(&url(&server, "/big")).await,
+            Err(SourceError::Rejected(_))
+        ));
     }
 
     #[tokio::test]

@@ -102,8 +102,11 @@ impl FeedItem {
         validate::check_announced_size(self.enclosure_length)?;
         let credit =
             credit_from_description(&self.description).unwrap_or_else(|| "NASA".to_owned());
+        // The "View on NASA" link must stay on NASA's site.
         let page = https(&self.link)
-            .or_else(|_| Url::parse(crate::iotd::FEED_URL))
+            .ok()
+            .filter(validate::is_nasa_url)
+            .map_or_else(|| Url::parse(crate::iotd::FEED_URL), Ok)
             .map_err(|e| SourceError::Parse(e.to_string()))?;
         Ok(Candidate {
             id: format!("iotd:{}", slug(&self.link, &self.title)),

@@ -130,6 +130,8 @@ fn main() {
             library::library_dims,
             library::library_set,
             library::library_focus,
+            library::library_add_pick,
+            library::library_remove_pick,
         ])
         .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
         .register_uri_scheme_protocol("thumb", |ctx, req| {
@@ -198,11 +200,12 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
         if b[i] == b'%'
-            && i + 2 < b.len()
-            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+            && i + 3 <= b.len()
+            && let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2]))
         {
-            out.push(v);
+            out.push((h * 16 + l) as u8);
             i += 3;
         } else {
             out.push(b[i]);
@@ -636,6 +639,8 @@ mod tests {
     fn percent_decoding() {
         assert_eq!(percent_decode("iotd%3Aa%20b%2Fc"), "iotd:a b/c");
         assert_eq!(percent_decode("PIA1%"), "PIA1%");
+        assert_eq!(percent_decode("a%41"), "aA");
+        assert_eq!(percent_decode("%é1"), "%é1");
     }
 
     #[test]

@@ -285,6 +285,40 @@ impl Store {
         write_atomic(&path, &json)
     }
 
+    /// Images the user added to "My picks", oldest first.
+    pub fn picks(&self) -> Vec<sources::catalogue::Item> {
+        fs::read(self.root.join("picks.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    /// Add an image to "My picks" (no-op if it's already there).
+    pub fn add_pick(&self, item: sources::catalogue::Item) -> Result<(), StoreError> {
+        let mut picks = self.picks();
+        if picks.iter().any(|p| p.nasa_id == item.nasa_id) {
+            return Ok(());
+        }
+        picks.push(item);
+        self.save_picks(&picks)
+    }
+
+    /// Remove an image from "My picks".
+    pub fn remove_pick(&self, nasa_id: &str) -> Result<(), StoreError> {
+        let mut picks = self.picks();
+        picks.retain(|p| p.nasa_id != nasa_id);
+        self.save_picks(&picks)
+    }
+
+    fn save_picks(&self, picks: &[sources::catalogue::Item]) -> Result<(), StoreError> {
+        let path = self.root.join("picks.json");
+        let json = serde_json::to_vec_pretty(picks).map_err(|e| StoreError::Format {
+            path: path.clone(),
+            msg: e.to_string(),
+        })?;
+        write_atomic(&path, &json)
+    }
+
     pub fn credit(&self, image_id: &str) -> Result<Option<Credit>, StoreError> {
         let p = self.credit_path(image_id);
         match fs::read(&p) {
@@ -433,7 +467,9 @@ fn read_dir(dir: &Path) -> Result<Vec<(PathBuf, u64)>, StoreError> {
         .collect())
 }
 
-/// Make an id safe as a file name.
+/// Make an id safe as a file name. When the id had to be changed (characters
+/// replaced, dots trimmed or the length cut), a short hash of the original is
+/// added so two different ids never share a file.
 pub fn safe_name(id: &str) -> String {
     let s: String = id
         .chars()
@@ -445,7 +481,13 @@ pub fn safe_name(id: &str) -> String {
             }
         })
         .collect();
-    s.trim_matches('.').chars().take(120).collect()
+    let base: String = s.trim_matches('.').chars().take(100).collect();
+    if base == id {
+        return base;
+    }
+    let digest = sha2::Sha256::digest(id.as_bytes());
+    let tag: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
+    format!("{base}-{tag}")
 }
 
 /// Write via a temp file in the same directory, then rename.
@@ -570,8 +612,39 @@ mod tests {
     }
 
     #[test]
+    fn picks_add_once_and_remove() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        assert!(store.picks().is_empty());
+        let item = |id: &str| sources::catalogue::Item {
+            nasa_id: id.into(),
+            title: "T".into(),
+            credit: "NASA".into(),
+            width: 6000,
+            height: 4000,
+            rights: sources::Rights::NasaPublicDomain,
+        };
+        store.add_pick(item("A")).unwrap();
+        store.add_pick(item("B")).unwrap();
+        store.add_pick(item("A")).unwrap();
+        let ids: Vec<_> = store.picks().into_iter().map(|p| p.nasa_id).collect();
+        assert_eq!(ids, ["A", "B"]);
+        store.remove_pick("A").unwrap();
+        assert_eq!(store.picks().len(), 1);
+    }
+
+    #[test]
     fn safe_names() {
-        assert_eq!(safe_name("iotd:a/b"), "iotd_a_b");
-        assert_eq!(safe_name("../etc"), "_etc");
+        assert_eq!(safe_name("PIA12345"), "PIA12345");
+        assert!(safe_name("iotd:a/b").starts_with("iotd_a_b-"));
+        assert!(safe_name("../etc").starts_with("_etc-"));
+        assert!(!safe_name("../etc").contains('/'));
+        // Ids that used to collide no longer do.
+        assert_ne!(safe_name("a/b"), safe_name("a_b"));
+        assert_ne!(safe_name("a/b"), safe_name("a:b"));
+        let long_a = format!("{}a", "x".repeat(150));
+        let long_b = format!("{}b", "x".repeat(150));
+        assert_ne!(safe_name(&long_a), safe_name(&long_b));
+        assert!(safe_name(&long_a).len() <= 109);
     }
 }

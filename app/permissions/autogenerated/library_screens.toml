@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-screens"
+description = "Enables the library_screens command without any pre-configured scope."
+commands.allow = ["library_screens"]
+
+[[permission]]
+identifier = "deny-library-screens"
+description = "Denies the library_screens command without any pre-configured scope."
+commands.deny = ["library_screens"]

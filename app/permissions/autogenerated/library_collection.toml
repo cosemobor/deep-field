@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-collection"
+description = "Enables the library_collection command without any pre-configured scope."
+commands.allow = ["library_collection"]
+
+[[permission]]
+identifier = "deny-library-collection"
+description = "Denies the library_collection command without any pre-configured scope."
+commands.deny = ["library_collection"]

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
-use sources::catalogue::{CATALOGUE_URL, Catalogue};
+use sources::catalogue::{CATALOGUE_URL, Catalogue, SIGNATURE_URL};
 use sources::{
     Candidate, Credit, Http, SourceError, SourceKind, apod, image_library, iotd, validate,
 };
@@ -96,33 +96,62 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
         return cached_catalogue(store);
     }
     let _ = std::fs::write(&marker, b"");
-    match http
-        .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
-        .await
-        .ok()
-        .and_then(|t| Catalogue::parse(&t).ok().map(|c| (t, c)))
-    {
+    match fetch_signed_catalogue(http).await {
         Some((text, cat)) => {
             let _ = store::write_atomic(&path, text.as_bytes());
-            cat
+            with_picks(cat, store)
         }
         None => cached_catalogue(store),
     }
 }
 
+/// Category id for the images the user added from search.
+pub const PICKS: &str = "mine";
+
+/// Add the user's own picks as the first category (when there are any).
+fn with_picks(mut cat: Catalogue, store: &Store) -> Catalogue {
+    let items = store.picks();
+    if !items.is_empty() {
+        cat.categories.insert(
+            0,
+            sources::catalogue::Category {
+                id: PICKS.into(),
+                name: "My picks".into(),
+                items,
+            },
+        );
+    }
+    cat
+}
+
+/// Fetch the live catalogue and its signature; only a signed, valid one counts.
+async fn fetch_signed_catalogue(http: &Http) -> Option<(String, Catalogue)> {
+    let text = http.get_text(&Url::parse(CATALOGUE_URL).ok()?).await.ok()?;
+    let sig = http.get_text(&Url::parse(SIGNATURE_URL).ok()?).await.ok()?;
+    if let Err(e) = sources::catalogue::verify_signature(&text, &sig) {
+        tracing::warn!("ignoring the downloaded catalogue: {e}");
+        return None;
+    }
+    let cat = Catalogue::parse(&text).ok()?;
+    Some((text, cat))
+}
+
 /// The cached or built-in catalogue, without touching the network.
 pub fn cached_catalogue(store: &Store) -> Catalogue {
-    std::fs::read_to_string(store.catalogue_path())
+    let cat = std::fs::read_to_string(store.catalogue_path())
         .ok()
         .and_then(|t| Catalogue::parse(&t).ok())
         .unwrap_or_else(|| {
             tracing::info!("using the built-in catalogue");
             Catalogue::embedded()
-        })
+        });
+    with_picks(cat, store)
 }
 
 /// Download (or reuse) a candidate's original and check it is a usable image.
 pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready> {
+    // Every image URL is checked here, including ones read back from disk.
+    validate::check_url(&c.image_url)?;
     let path = store.original_path(&c.id, c.image_url.path());
     let _ = store.save_image_url(&c.id, c.image_url.as_str());
     if !path.exists() {

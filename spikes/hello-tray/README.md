@@ -2,6 +2,8 @@
 
 Proves the unsigned Mac release path for NASA Wallpapers (unofficial). It's named "Spike" with its own bundle ID (`io.github.cosemobor.nasa-wallpapers.spike`), so it never mixes with the real app's settings, login item or update identity.
 
+> **Not the app's update key.** The `pubkey` in `src-tauri/tauri.conf.json` belongs to a throwaway spike key. Deep Field's real updater public key is the one in `app/tauri.conf.json`; nothing signed with the spike key is ever trusted by the app.
+
 **Proven on 2026-11-28:**
 - `cargo tauri build --target universal-apple-darwin` produces an ad-hoc signed universal `.app` (x86_64 + arm64), a `.dmg` and a signed updater tarball. A cold build takes about 2.5 minutes; rebuilds take about 25 seconds.
 - The Intel slice runs under Rosetta and uses about 26 MB of memory when idle.

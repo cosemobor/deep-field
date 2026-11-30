@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-categories"
+description = "Enables the library_categories command without any pre-configured scope."
+commands.allow = ["library_categories"]
+
+[[permission]]
+identifier = "deny-library-categories"
+description = "Denies the library_categories command without any pre-configured scope."
+commands.deny = ["library_categories"]

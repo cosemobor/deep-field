@@ -1,7 +1,7 @@
 //! Everything kept on disk: settings, credits, history, downloaded originals,
 //! rendered wallpapers and the cached catalogue.
 //!
-//! Layout (macOS): `~/Library/Application Support/io.github.cosemobor.nasa-wallpapers/`
+//! Layout (macOS): `~/Library/Application Support/io.github.cosemobor.deep-field/`
 //! ```text
 //! settings.toml      user settings
 //! catalogue.json     last fetched catalogue
@@ -11,7 +11,7 @@
 //! originals/         downloaded sources (the last few and the prefetch queue)
 //! renders/           span slices only, unique per content (macOS caches by path)
 //! ```
-//! Set `NASA_WALLPAPERS_HOME` to use a different directory (tests, dev).
+//! Set `DEEP_FIELD_HOME` to use a different directory (tests, dev).
 //! All writes are atomic (temp file + rename).
 
 use std::fs;
@@ -129,12 +129,12 @@ pub struct Store {
 }
 
 impl Store {
-    /// The standard location (or `NASA_WALLPAPERS_HOME`).
+    /// The standard location (or `DEEP_FIELD_HOME`).
     pub fn open_default() -> Result<Self, StoreError> {
-        if let Some(home) = std::env::var_os("NASA_WALLPAPERS_HOME") {
+        if let Some(home) = std::env::var_os("DEEP_FIELD_HOME") {
             return Self::open(PathBuf::from(home));
         }
-        let dirs = directories::ProjectDirs::from("io.github", "cosemobor", "nasa-wallpapers")
+        let dirs = directories::ProjectDirs::from("io.github", "cosemobor", "deep-field")
             .ok_or(StoreError::NoHome)?;
         Self::open(dirs.data_dir().to_owned())
     }

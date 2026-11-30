@@ -1,4 +1,4 @@
-# NASA Wallpapers (unofficial): task runner. Run `just` to list recipes.
+# Deep Field (wallpapers from NASA imagery, unofficial): task runner. Run `just` to list recipes.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -28,6 +28,7 @@ run *ARGS:
     cargo run -q -p cli -- {{ARGS}}
 
 # Updater signing key (password kept in the macOS Keychain, never in the repo).
+# The updater key keeps its original file and Keychain names.
 key_file := env_var("HOME") / ".tauri/nasa-wallpapers.key"
 key_item := "nasa-wallpapers-updater-key"
 
@@ -40,7 +41,7 @@ release-build:
     export TAURI_SIGNING_PRIVATE_KEY="$(cat "{{key_file}}")"
     export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(security find-generic-password -s "{{key_item}}" -w)"
     cd app && env -u CI cargo tauri build --target universal-apple-darwin
-    cd .. && just verify-mac "target/universal-apple-darwin/release/bundle/macos/NASA Wallpapers.app"
+    cd .. && just verify-mac "target/universal-apple-darwin/release/bundle/macos/Deep Field.app"
 
 # Publish a draft GitHub release for the built version (review it, then
 # publish it on GitHub; drafts are invisible to the updater).
@@ -49,11 +50,11 @@ release-draft NOTES="":
     set -euo pipefail
     v=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="app") | .version')
     b=target/universal-apple-darwin/release/bundle
-    tar="$b/macos/NASA Wallpapers.app.tar.gz"
+    tar="$b/macos/Deep Field.app.tar.gz"
     dmg=$(ls "$b"/dmg/*.dmg)
-    url="https://github.com/cosemobor/wallpapers/releases/download/v$v/NASA.Wallpapers.app.tar.gz"
+    url="https://github.com/cosemobor/wallpapers/releases/download/v$v/Deep.Field.app.tar.gz"
     scripts/make-latest-json.sh "$v" "$url" "$tar.sig" "{{NOTES}}" > "$b/latest.json"
-    gh release create "v$v" --draft --title "NASA Wallpapers $v" --notes "{{NOTES}}" \
+    gh release create "v$v" --draft --title "Deep Field $v" --notes "{{NOTES}}" \
       "$dmg" "$tar" "$tar.sig" "$b/latest.json"
 
 # Build a Tauri app as a universal (Apple Silicon + Intel), ad-hoc signed .app,

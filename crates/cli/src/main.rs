@@ -1,4 +1,4 @@
-//! `wallpapers`: command-line front end for NASA Wallpapers (unofficial).
+//! `wallpapers`: command-line front end for Deep Field (wallpapers from NASA imagery, unofficial).
 //!
 //! AppKit must be used from the main thread, so `main` owns the wallpaper
 //! setter; the engine drives network work on a current-thread runtime.
@@ -19,7 +19,7 @@ const DISCLAIMER: &str = "Imagery from NASA. Not affiliated with or endorsed by 
 const SPACES_NOTE: &str = "Note: macOS changes the desktop (Space) you're on. Switch desktops and run it again to set others.";
 
 #[derive(Parser)]
-#[command(name = "wallpapers", version, about = "NASA Wallpapers (unofficial): wallpapers from NASA imagery.", after_help = DISCLAIMER)]
+#[command(name = "wallpapers", version, about = "Deep Field: wallpapers from NASA imagery (unofficial).", after_help = DISCLAIMER)]
 struct Cli {
     /// Show progress details.
     #[arg(short, long, global = true)]

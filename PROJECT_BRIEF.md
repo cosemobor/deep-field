@@ -1,4 +1,4 @@
-# Project brief: NASA Wallpapers (unofficial), Rust, macOS + Windows
+# Project brief: Deep Field (wallpapers from NASA imagery, unofficial), Rust, macOS + Windows
 
 A desktop wallpaper app in Rust that uses **only NASA imagery**. The owner is on macOS (Apple Silicon) with a **Samsung 49" super-ultrawide (5120×1440, 32:9)**, sometimes alongside other monitors. The app must also work well on Windows.
 
@@ -21,11 +21,11 @@ Detailed plans for each phase are in the Linear project "Wallpapers: NASA imager
 
 ## Name and branding
 
-- **Name: "NASA Wallpapers", always presented as unofficial.** Add "Unofficial" next to the name in the app's About box, the README, the `.dmg` and X posts. Show this line in the app and README: *"Imagery from NASA. Not affiliated with or endorsed by NASA."*
+- **Name: "Deep Field" (renamed from "NASA Wallpapers" on 2026-11-29: NASA's brand guidance says others may not use its identifier in product names). Describe it as "wallpapers from NASA imagery (unofficial)"; the earlier rule follows.** Add "Unofficial" next to the name in the app's About box, the README, the `.dmg` and X posts. Show this line in the app and README: *"Imagery from NASA. Not affiliated with or endorsed by NASA."*
   - US law (51 U.S.C. § 20141, to be verified) prohibits using "NASA" in a way that suggests NASA endorsement. The "unofficial" labelling is how we stay clear of that.
 - **No NASA insignia.** Never use the meatball, worm or seal in the icon or anywhere else.
 - **Promo material** (X videos, screenshots) uses public-domain NASA images only. Third-party images, including many APOD images, need the photographer's permission, which NASA can't grant.
-- **Bundle ID:** `io.github.cosemobor.nasa-wallpapers`.
+- **Bundle ID:** `io.github.cosemobor.deep-field`.
 - **Repo:** `github.com/cosemobor/wallpapers`. **Licence:** MIT.
 
 ## Data sources
@@ -194,7 +194,7 @@ Escape `&` in titles and truncate long ones. Use a monochrome template icon on m
   - A universal build (`aarch64` plus `x86_64`), signed with Developer ID, notarized, and shipped as a `.dmg`.
   - **Ship unsigned for now.** The owner's Apple Developer account lapsed. Public releases are ad-hoc signed only, with no Developer ID and no notarization.
     - On macOS 15+, users must approve the app once via System Settings → Privacy & Security → **Open Anyway**.
-    - The README and download page include a short walkthrough with screenshots, plus the Terminal alternative `xattr -dr com.apple.quarantine "/Applications/NASA Wallpapers.app"`.
+    - The README and download page include a short walkthrough with screenshots, plus the Terminal alternative `xattr -dr com.apple.quarantine "/Applications/Deep Field.app"`.
     - The Tauri updater works without Apple signing, because it uses its own key. Once a new developer account exists, signed and notarized builds ship through the updater with no reinstall. Keep the bundle ID unchanged so that path works.
     - No Homebrew cask until the app is signed, since Homebrew is phasing out unsigned casks.
 - **Windows (deferred; macOS is the release path for now):**

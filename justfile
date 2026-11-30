@@ -28,9 +28,8 @@ run *ARGS:
     cargo run -q -p cli -- {{ARGS}}
 
 # Updater signing key (password kept in the macOS Keychain, never in the repo).
-# The updater key keeps its original file and Keychain names.
-key_file := env_var("HOME") / ".tauri/nasa-wallpapers.key"
-key_item := "nasa-wallpapers-updater-key"
+key_file := env_var("HOME") / ".tauri/deep-field.key"
+key_item := "deep-field-updater-key"
 
 # Build the menu-bar app for release: universal .app, .dmg and signed updater
 # tarball, then check it. Run from a desktop Terminal (the DMG step drives Finder).
@@ -52,7 +51,7 @@ release-draft NOTES="":
     b=target/universal-apple-darwin/release/bundle
     tar="$b/macos/Deep Field.app.tar.gz"
     dmg=$(ls "$b"/dmg/*.dmg)
-    url="https://github.com/cosemobor/wallpapers/releases/download/v$v/Deep.Field.app.tar.gz"
+    url="https://github.com/cosemobor/deep-field/releases/download/v$v/Deep.Field.app.tar.gz"
     scripts/make-latest-json.sh "$v" "$url" "$tar.sig" "{{NOTES}}" > "$b/latest.json"
     gh release create "v$v" --draft --title "Deep Field $v" --notes "{{NOTES}}" \
       "$dmg" "$tar" "$tar.sig" "$b/latest.json"
@@ -72,7 +71,7 @@ verify-mac APP:
     codesign -dv "{{APP}}" 2>&1 | grep -E "Signature|flags"
 
 # Write the updater manifest, e.g.
-# just latest-json 0.1.0 https://github.com/cosemobor/wallpapers/releases/download/v0.1.0/App.app.tar.gz path/to/App.app.tar.gz.sig > latest.json
+# just latest-json 0.1.0 https://github.com/cosemobor/deep-field/releases/download/v0.1.0/App.app.tar.gz path/to/App.app.tar.gz.sig > latest.json
 latest-json VERSION URL SIG NOTES="":
     scripts/make-latest-json.sh "{{VERSION}}" "{{URL}}" "{{SIG}}" "{{NOTES}}"
 

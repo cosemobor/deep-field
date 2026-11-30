@@ -23,7 +23,7 @@ use crate::model::Rights;
 pub const SCHEMA: u32 = 1;
 /// Where the app fetches the live catalogue.
 pub const CATALOGUE_URL: &str =
-    "https://raw.githubusercontent.com/cosemobor/wallpapers/main/catalogue/catalogue.json";
+    "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json";
 /// Copy built into the binary, used when the network and cache are unavailable.
 pub const EMBEDDED: &str = include_str!("../../../catalogue/catalogue.json");
 

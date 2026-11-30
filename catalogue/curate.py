@@ -30,7 +30,7 @@ from pathlib import Path
 
 API = "https://images-api.nasa.gov"
 HERE = Path(__file__).resolve().parent
-UA = "deep-field-unofficial-curation (+https://github.com/cosemobor/wallpapers)"
+UA = "deep-field-unofficial-curation (+https://github.com/cosemobor/deep-field)"
 
 # Category id -> (display name, [seed search queries], [album names])
 # Named seeds: famous targets/scenes; the top results of each query are screened.

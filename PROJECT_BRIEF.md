@@ -26,7 +26,7 @@ Detailed plans for each phase are in the Linear project "Wallpapers: NASA imager
 - **No NASA insignia.** Never use the meatball, worm or seal in the icon or anywhere else.
 - **Promo material** (X videos, screenshots) uses public-domain NASA images only. Third-party images, including many APOD images, need the photographer's permission, which NASA can't grant.
 - **Bundle ID:** `io.github.cosemobor.deep-field`.
-- **Repo:** `github.com/cosemobor/wallpapers`. **Licence:** MIT.
+- **Repo:** `github.com/cosemobor/deep-field`. **Licence:** MIT.
 
 ## Data sources
 

@@ -99,7 +99,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "display",
@@ -666,7 +666,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cli"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1030,7 +1030,7 @@ dependencies = [
 
 [[package]]
 name = "display"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1158,7 +1158,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "imaging"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "display",
  "fast_image_resize",
@@ -3724,7 +3724,7 @@ dependencies = [
 
 [[package]]
 name = "scheduler"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -4137,7 +4137,7 @@ dependencies = [
 
 [[package]]
 name = "sources"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -4169,7 +4169,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "store"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "directories",
@@ -5221,7 +5221,7 @@ dependencies = [
 
 [[package]]
 name = "wallpaper"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "block2",
  "display",

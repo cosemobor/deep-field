@@ -31,6 +31,9 @@ pub struct ManualFor {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Applied {
     pub slot: Option<String>,
+    /// The frequency `slot` belongs to (absent in older state files).
+    #[serde(default)]
+    pub frequency: Option<scheduler::Frequency>,
     pub settings_fp: String,
     pub layout_fp: String,
     pub at: DateTime<Utc>,
@@ -64,6 +67,11 @@ pub struct State {
     pub manual: Option<ManualFor>,
     pub failure: Option<Failure>,
     pub queue: Vec<Queued>,
+    /// Already downloaded for the next Next and Random presses, so they
+    /// apply instantly. `slot` is unused here.
+    pub ready: Vec<Queued>,
+    /// The seed the next Random press uses (its image is in `ready`).
+    pub random_seed: Option<u64>,
 }
 
 impl State {

@@ -9,6 +9,7 @@ publish = false
 anyhow.workspace = true
 chrono.workspace = true
 display.workspace = true
+futures-util.workspace = true
 imaging.workspace = true
 scheduler.workspace = true
 serde.workspace = true

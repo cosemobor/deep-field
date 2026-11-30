@@ -27,6 +27,35 @@ lint:
 run *ARGS:
     cargo run -q -p cli -- {{ARGS}}
 
+# Updater signing key (password kept in the macOS Keychain, never in the repo).
+key_file := env_var("HOME") / ".tauri/nasa-wallpapers.key"
+key_item := "nasa-wallpapers-updater-key"
+
+# Build the menu-bar app for release: universal .app, .dmg and signed updater
+# tarball, then check it. Run from a desktop Terminal (the DMG step drives Finder).
+release-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -f "{{key_file}}" || { echo "missing {{key_file}} (restore it from your backup)"; exit 1; }
+    export TAURI_SIGNING_PRIVATE_KEY="$(cat "{{key_file}}")"
+    export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(security find-generic-password -s "{{key_item}}" -w)"
+    cd app && env -u CI cargo tauri build --target universal-apple-darwin
+    cd .. && just verify-mac "target/universal-apple-darwin/release/bundle/macos/NASA Wallpapers.app"
+
+# Publish a draft GitHub release for the built version (review it, then
+# publish it on GitHub; drafts are invisible to the updater).
+release-draft NOTES="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="app") | .version')
+    b=target/universal-apple-darwin/release/bundle
+    tar="$b/macos/NASA Wallpapers.app.tar.gz"
+    dmg=$(ls "$b"/dmg/*.dmg)
+    url="https://github.com/cosemobor/wallpapers/releases/download/v$v/NASA.Wallpapers.app.tar.gz"
+    scripts/make-latest-json.sh "$v" "$url" "$tar.sig" "{{NOTES}}" > "$b/latest.json"
+    gh release create "v$v" --draft --title "NASA Wallpapers $v" --notes "{{NOTES}}" \
+      "$dmg" "$tar" "$tar.sig" "$b/latest.json"
+
 # Build a Tauri app as a universal (Apple Silicon + Intel), ad-hoc signed .app,
 # .dmg and signed updater tarball. Unsigned for Apple until a new Developer ID
 # exists. Run from a desktop Terminal: creating the DMG drives Finder.

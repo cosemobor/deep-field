@@ -199,7 +199,9 @@ fn run(cli: Cli) -> Result<i32> {
             );
         }
         Command::Random { common } => {
-            let seed = Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
+            let seed = State::load(&store)
+                .random_seed
+                .unwrap_or_else(|| Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64);
             return once(
                 store,
                 Request::Manual(Manual::Random { seed }),
@@ -228,8 +230,21 @@ fn setter() -> Result<Box<dyn WallpaperSetter>> {
 fn once(store: Store, req: Request, opts: &Options) -> Result<i32> {
     let engine = Engine::new(store)?;
     let setter = setter()?;
+    let manual = matches!(
+        req,
+        Request::Manual(Manual::Next { .. } | Manual::Random { .. })
+    );
     let outcome = engine.run(setter.as_ref(), req, opts)?;
-    Ok(report(&outcome, opts.dry_run))
+    let code = report(&outcome, opts.dry_run);
+    // After Next/Random, download the following ones so the next press is instant.
+    if manual
+        && !opts.dry_run
+        && matches!(outcome, Outcome::Applied(_))
+        && let Err(e) = engine.prepare(setter.as_ref())
+    {
+        tracing::info!("could not get the next image ready: {e:#}");
+    }
+    Ok(code)
 }
 
 fn report(outcome: &Outcome, dry_run: bool) -> i32 {

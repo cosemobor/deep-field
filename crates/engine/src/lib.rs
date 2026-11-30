@@ -143,7 +143,6 @@ fn fit_rank(dims: (u32, u32), targets: &[(u32, u32)]) -> f64 {
 /// Fingerprint of the settings that change what is shown.
 pub fn settings_fingerprint(s: &Settings) -> String {
     let key = serde_json::json!({
-        "frequency": s.frequency,
         "mode": s.monitor_mode,
         "source": s.daily_source,
         "categories": s.categories,
@@ -213,9 +212,7 @@ impl Engine {
         let slot = Slot::now(settings.frequency);
         let slot_id = slot.map(|s| s.id());
         // `today`, Next and friends still work with updates off: use today's date.
-        let ordinal = slot
-            .or_else(|| Slot::now(Frequency::Daily))
-            .map_or(0, |s| s.ordinal);
+        let ordinal = pick_ordinal(slot);
         let daily_like = matches!(settings.frequency, Frequency::Daily | Frequency::Off);
 
         let mut st = State::load(&self.store);
@@ -224,6 +221,9 @@ impl Engine {
         }
         let sfp = settings_fingerprint(&settings);
         let lfp = layout.fingerprint();
+        let mut keep_current = false;
+        // Next and Random never re-show what is on screen at the press.
+        let mut avoid: Vec<String> = Vec::new();
         match &req {
             Request::Scheduled => {
                 if slot.is_none() {
@@ -238,14 +238,36 @@ impl Engine {
                         f.next_at.with_timezone(&chrono::Local).format("%H:%M")
                     )));
                 }
-                if st.applied.as_ref().is_some_and(|a| {
-                    a.slot == slot_id && a.settings_fp == sfp && a.layout_fp == lfp
-                }) {
-                    return Ok(Outcome::Skipped("already up to date".into()));
+                if let Some(a) = &st.applied {
+                    // A frequency change keeps today's image; the new
+                    // schedule starts at its next change.
+                    let freq_changed = a.frequency.is_some_and(|f| f != settings.frequency);
+                    let slot_changed = a.slot != slot_id && !freq_changed;
+                    let changed = a.settings_fp != sfp || a.layout_fp != lfp;
+                    if !slot_changed && !changed {
+                        if freq_changed {
+                            st.applied = Some(state::Applied {
+                                slot: slot_id.clone(),
+                                frequency: Some(settings.frequency),
+                                ..a.clone()
+                            });
+                            st.save(&self.store)?;
+                        }
+                        return Ok(Outcome::Skipped("already up to date".into()));
+                    }
+                    if !slot_changed {
+                        // Settings or screens changed: keep what is showing
+                        // where it still works.
+                        tracing::info!("settings or screens changed; re-applying");
+                        keep_current = true;
+                    }
                 }
             }
             Request::Now => st.manual = None,
             Request::Manual(m) => {
+                if matches!(m, Manual::Next { .. } | Manual::Random { .. }) {
+                    avoid = self.on_screen();
+                }
                 st.manual = Some(state::ManualFor {
                     slot: slot_id.clone(),
                     manual: m.clone(),
@@ -260,7 +282,12 @@ impl Engine {
             daily_like,
             manual: st.manual.as_ref().map(|m| &m.manual),
         };
-        let chosen = match self.choose_all(&jobs, &layout, &ctx, &st) {
+        let keep = if keep_current {
+            self.current_picks(&jobs, &layout, &settings, st.manual.is_some())
+        } else {
+            vec![None; jobs.len()]
+        };
+        let chosen = match self.choose_all(&jobs, &layout, &ctx, &st, &avoid, keep) {
             Ok(c) => c,
             Err(e) => {
                 let reason = format!("{e:#}");
@@ -298,6 +325,7 @@ impl Engine {
         }
         st.applied = Some(state::Applied {
             slot: slot_id,
+            frequency: Some(settings.frequency),
             settings_fp: sfp,
             layout_fp: lfp,
             at: now,
@@ -322,13 +350,27 @@ impl Engine {
         layout: &Layout,
         ctx: &PickCtx<'_>,
         st: &State,
+        avoid: &[String],
+        keep: Vec<Option<Ready>>,
     ) -> Result<Vec<(Job, Ready)>> {
-        let catalogue = self.catalogue();
-        let mut used: Vec<String> = Vec::new();
+        let mut catalogue: Option<Catalogue> = None; // loaded only if needed
+        let mut used: Vec<String> = avoid.to_vec();
         let mut out = Vec::new();
-        for job in jobs {
+        for (job, kept) in jobs.iter().zip(keep) {
+            if let Some(r) = kept.filter(|r| !used.contains(&r.id)) {
+                used.push(r.id.clone());
+                out.push((job.clone(), r));
+                continue;
+            }
             let ready = self
-                .choose(job, layout, ctx, st, &catalogue, &used)
+                .choose(
+                    job,
+                    layout,
+                    ctx,
+                    st,
+                    catalogue.get_or_insert_with(|| self.catalogue()),
+                    &used,
+                )
                 .with_context(|| format!("no usable image for screen group {}", job.rank + 1))?;
             used.push(ready.id.clone());
             out.push((job.clone(), ready));
@@ -415,26 +457,17 @@ impl Engine {
         let mut fallback: Option<&Item> = None;
         let mut downloads = 0;
         for k in 0..order.len() {
-            let item: &Item = match random {
-                Some(seed) => {
-                    let i = (seed as usize)
-                        .wrapping_add(job.rank * 7919)
-                        .wrapping_add(k)
-                        % order.len();
-                    order[i]
-                }
-                None => {
-                    match catalogue.pick(
-                        &ctx.settings.categories,
-                        ctx.ordinal,
-                        job.rank,
-                        job.count,
-                        base_step * job.count + k,
-                    ) {
-                        Some(i) => i,
-                        None => break,
-                    }
-                }
+            let Some(item) = item_at(
+                catalogue,
+                &order,
+                ctx.settings,
+                ctx.ordinal,
+                job,
+                base_step,
+                random,
+                k,
+            ) else {
+                break;
             };
             if used.contains(&item.nasa_id) {
                 continue;
@@ -497,6 +530,7 @@ impl Engine {
         if let Some(q) = st
             .queue
             .iter()
+            .chain(&st.ready)
             .find(|q| q.id == item.nasa_id && q.path.exists())
         {
             return Ok(Ready {
@@ -657,7 +691,7 @@ impl Engine {
             }
             keep.extend(e.renders.iter().map(|r| r.path.clone()));
         }
-        keep.extend(st.queue.iter().map(|q| q.path.clone()));
+        keep.extend(st.queue.iter().chain(&st.ready).map(|q| q.path.clone()));
         self.store.prune_originals(&keep)?;
         if chosen.iter().any(|(j, _)| j.span) {
             let in_use: Vec<PathBuf> = keep.clone();
@@ -675,6 +709,168 @@ impl Engine {
             );
         }
         Ok(())
+    }
+
+    /// For each job, the image already on its screens, if it can stay:
+    /// the original is still on disk, it is still in the selected
+    /// categories, and it suits the screens (or was chosen by hand).
+    fn current_picks(
+        &self,
+        jobs: &[Job],
+        layout: &Layout,
+        settings: &Settings,
+        manual: bool,
+    ) -> Vec<Option<Ready>> {
+        let history = self.store.history().unwrap_or_default();
+        let last = history.last().map(|e| e.applied_at);
+        let round: Vec<&HistoryEntry> = history
+            .iter()
+            .filter(|e| Some(e.applied_at) == last)
+            .collect();
+        let catalogue = fetch::cached_catalogue(&self.store);
+        let all = catalogue.order(&[]);
+        let allowed = catalogue.order(&settings.categories);
+        let renders = self.store.renders_dir();
+        jobs.iter()
+            .map(|job| {
+                let (entry, path) = round.iter().find_map(|e| {
+                    e.renders
+                        .iter()
+                        .find(|r| job.monitors.iter().any(|m| m.id == r.monitor))
+                        .filter(|r| !r.path.starts_with(&renders) && r.path.exists())
+                        .map(|r| (*e, r.path.clone()))
+                })?;
+                let id = &entry.image_id;
+                let in_catalogue = all.iter().any(|i| &i.nasa_id == id);
+                if in_catalogue && !allowed.iter().any(|i| &i.nasa_id == id) {
+                    return None;
+                }
+                let dims = imaging::probe(&path).ok()?.tuple();
+                if !manual && !suits(dims, &targets(job, layout)) {
+                    return None;
+                }
+                let credit = self.store.credit(id).ok().flatten()?;
+                Some(Ready {
+                    id: id.clone(),
+                    credit,
+                    path,
+                    dims,
+                })
+            })
+            .collect()
+    }
+
+    /// Image ids shown by the last change.
+    fn on_screen(&self) -> Vec<String> {
+        let history = self.store.history().unwrap_or_default();
+        let last = history.last().map(|e| e.applied_at);
+        history
+            .iter()
+            .filter(|e| Some(e.applied_at) == last)
+            .map(|e| e.image_id.clone())
+            .collect()
+    }
+
+    /// Download what the next Next and Random presses will show, so they
+    /// apply instantly. Best effort: call after `run`, off the UI's critical
+    /// path. Holds the lock while downloading.
+    pub fn prepare(&self, setter: &dyn WallpaperSetter) -> Result<()> {
+        let Some(_lock) = state::try_lock(&self.store)? else {
+            return Ok(());
+        };
+        let settings = self.store.settings()?;
+        let layout = setter.layout()?;
+        if layout.monitors.is_empty() {
+            return Ok(());
+        }
+        let slot = Slot::now(settings.frequency);
+        let slot_id = slot.map(|s| s.id());
+        let ordinal = pick_ordinal(slot);
+        let mut st = State::load(&self.store);
+        let next_step = match st.manual.as_ref().filter(|m| m.slot == slot_id) {
+            Some(state::ManualFor {
+                manual: Manual::Next { step },
+                ..
+            }) => step + 1,
+            _ => 1,
+        };
+        let seed = Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64;
+        let catalogue = self.catalogue();
+        let order = catalogue.order(&settings.categories);
+        let jobs = jobs(&layout, settings.monitor_mode);
+        let on_screen = self.on_screen();
+        let plan = |base_step: usize, random: Option<u64>| -> Vec<(usize, Item)> {
+            let mut used: Vec<&str> = on_screen.iter().map(String::as_str).collect();
+            let mut out = Vec::new();
+            for job in &jobs {
+                let targets = targets(job, &layout);
+                let found = (0..order.len())
+                    .map_while(|k| {
+                        item_at(
+                            &catalogue, &order, &settings, ordinal, job, base_step, random, k,
+                        )
+                    })
+                    .find(|i| {
+                        !used.contains(&i.nasa_id.as_str()) && suits((i.width, i.height), &targets)
+                    });
+                if let Some(i) = found {
+                    used.push(&i.nasa_id);
+                    out.push((job.rank, i.clone()));
+                }
+            }
+            out
+        };
+        let wanted: Vec<(usize, Item)> = plan(next_step, None)
+            .into_iter()
+            .chain(plan(0, Some(seed)))
+            .collect();
+
+        let mut ready = Vec::new();
+        let mut missing = Vec::new();
+        for (rank, item) in wanted {
+            match st
+                .queue
+                .iter()
+                .chain(&st.ready)
+                .find(|q| q.id == item.nasa_id && q.path.exists())
+            {
+                Some(q) => ready.push(state::Queued { rank, ..q.clone() }),
+                None => missing.push((rank, item)),
+            }
+        }
+        // Both downloads at once: the Next and Random images.
+        let fetched = self.rt.block_on(async {
+            let tasks = missing.iter().map(|(rank, item)| async move {
+                let c = fetch::library_candidate(
+                    &self.http,
+                    &item.nasa_id,
+                    Some((&item.title, &item.credit)),
+                    Some((item.width, item.height)),
+                    SourceKind::Catalogue,
+                )
+                .await?;
+                let r = fetch::download(&self.http, &self.store, &c).await?;
+                anyhow::Ok((*rank, r))
+            });
+            futures_util::future::join_all(tasks).await
+        });
+        for f in fetched {
+            match f {
+                Ok((rank, r)) => ready.push(state::Queued {
+                    frequency: settings.frequency,
+                    slot: 0,
+                    rank,
+                    id: r.id,
+                    credit: r.credit,
+                    path: r.path,
+                    dims: r.dims,
+                }),
+                Err(e) => tracing::info!("could not get the next image ready: {e:#}"),
+            }
+        }
+        st.ready = ready;
+        st.random_seed = Some(seed);
+        st.save(&self.store)
     }
 
     /// Download the next few catalogue images. Best effort: stops quietly
@@ -742,6 +938,47 @@ struct PickCtx<'a> {
     manual: Option<&'a Manual>,
 }
 
+/// The catalogue ordinal for picks: the slot's, or today's date when
+/// automatic changes are off (so Next and friends still work).
+fn pick_ordinal(slot: Option<Slot>) -> i64 {
+    slot.or_else(|| Slot::now(Frequency::Daily))
+        .map_or(0, |s| s.ordinal)
+}
+
+/// The `k`-th catalogue candidate for a job: stepping through the shared
+/// order (Next), or from a random starting point.
+#[allow(clippy::too_many_arguments)]
+fn item_at<'c>(
+    catalogue: &'c Catalogue,
+    order: &[&'c Item],
+    settings: &Settings,
+    ordinal: i64,
+    job: &Job,
+    base_step: usize,
+    random: Option<u64>,
+    k: usize,
+) -> Option<&'c Item> {
+    match random {
+        Some(seed) => {
+            if order.is_empty() {
+                return None;
+            }
+            let i = (seed as usize)
+                .wrapping_add(job.rank * 7919)
+                .wrapping_add(k)
+                % order.len();
+            Some(order[i])
+        }
+        None => catalogue.pick(
+            &settings.categories,
+            ordinal,
+            job.rank,
+            job.count,
+            base_step * job.count + k,
+        ),
+    }
+}
+
 /// macOS sometimes applies wallpapers late (or not at all on some Tahoe
 /// builds): read back and retry once, warning rather than failing.
 fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
@@ -753,9 +990,10 @@ fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
                 .flatten()
                 .is_some_and(|p| same_file(&p, &r.path))
         };
-        let ok = (0..4).any(|i| {
+        // Poll briefly: usually confirmed at once, sometimes ~0.1-0.5 s later.
+        let ok = (0..20).any(|i| {
             if i > 0 {
-                std::thread::sleep(Duration::from_millis(500));
+                std::thread::sleep(Duration::from_millis(100));
             }
             shows()
         });

@@ -1,1126 +1,1378 @@
 {
- "schema": 1,
- "version": 4,
- "generated": "2026-11-28",
- "categories": [
-  {
-   "id": "galaxies_nebulae",
-   "name": "Galaxies & nebulae",
-   "items": [
+  "schema": 1,
+  "version": 5,
+  "generated": "2026-11-29",
+  "categories": [
     {
-     "nasa_id": "PIA03606",
-     "title": "Most Detailed Image of the Crab Nebula",
-     "credit": "NASA/ESA/JPL/Arizona State Univ.",
-     "width": 3864,
-     "height": 3864,
-     "rights": "nasa_public_domain",
-     "bytes": 1931304
+      "id": "galaxies_nebulae",
+      "name": "Galaxies & nebulae",
+      "items": [
+        {
+          "nasa_id": "PIA03606",
+          "title": "Most Detailed Image of the Crab Nebula",
+          "credit": "NASA/ESA/JPL/Arizona State Univ.",
+          "width": 3864,
+          "height": 3864,
+          "rights": "nasa_public_domain",
+          "bytes": 1931304
+        },
+        {
+          "nasa_id": "PIA14415",
+          "title": "A New View of the Tarantula Nebula",
+          "credit": "X-ray: NASA/CXC/PSU/L.Townsley et al.; Optical: NASA/STScI; Infrared: NASA/JPL/PSU/L.Townsley et al.",
+          "width": 3600,
+          "height": 2880,
+          "rights": "third_party",
+          "bytes": 1779562
+        },
+        {
+          "nasa_id": "PIA18164",
+          "title": "Iridescent Glory of Nearby Helix Nebula",
+          "credit": "NASA/STScI",
+          "width": 16000,
+          "height": 16000,
+          "rights": "nasa_public_domain",
+          "bytes": 27727454
+        },
+        {
+          "nasa_id": "PIA09962",
+          "title": "Spitzer Celebrates Fourth Anniversary with Celestial Fireworks",
+          "credit": "NASA/JPL-Caltech",
+          "width": 4370,
+          "height": 4070,
+          "rights": "nasa_public_domain",
+          "bytes": 2383237
+        },
+        {
+          "nasa_id": "PIA13014",
+          "title": "Soul Nebula",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 6660,
+          "height": 3482,
+          "rights": "nasa_public_domain",
+          "bytes": 2079063
+        },
+        {
+          "nasa_id": "PIA08787",
+          "title": "Amazing Andromeda Galaxy",
+          "credit": "NASA/JPL-Caltech",
+          "width": 7430,
+          "height": 2410,
+          "rights": "nasa_public_domain",
+          "bytes": 3430846
+        },
+        {
+          "nasa_id": "PIA16884",
+          "title": "Taken Under the Wing of the Small Magellanic Cloud",
+          "credit": "NASA/CXC/JPL-Caltech/STScI",
+          "width": 3600,
+          "height": 3600,
+          "rights": "nasa_public_domain",
+          "bytes": 1690584
+        },
+        {
+          "nasa_id": "PIA17563",
+          "title": "Crab Nebula, as Seen by Herschel and Hubble",
+          "credit": "ESA/Herschel/PACS/MESS Key Programme Supernova Remnant Team; NASA, ESA and Allison Loll/Jeff Hester Arizona State University",
+          "width": 3864,
+          "height": 3864,
+          "rights": "third_party",
+          "bytes": 1210830
+        },
+        {
+          "nasa_id": "PIA15415",
+          "title": "Cygnus Loop Nebula",
+          "credit": "NASA/JPL-Caltech",
+          "width": 6000,
+          "height": 6000,
+          "rights": "nasa_public_domain",
+          "bytes": 5264574
+        },
+        {
+          "nasa_id": "PIA13845",
+          "title": "North America Nebula in Different Lights",
+          "credit": "NASA/JPL-Caltech",
+          "width": 6800,
+          "height": 6800,
+          "rights": "nasa_public_domain",
+          "bytes": 7552701
+        },
+        {
+          "nasa_id": "A Galactic Spectacle_4862916839_o",
+          "title": "A Galactic Spectacle",
+          "credit": "NASA Goddard Photo and Video",
+          "width": 3545,
+          "height": 3600,
+          "rights": "third_party",
+          "bytes": 5500704
+        },
+        {
+          "nasa_id": "PIA03096",
+          "title": "Towering Infernos",
+          "credit": "IRAC Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/ESA/STScI<br />Visible Light Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/DSS",
+          "width": 3426,
+          "height": 2548,
+          "rights": "third_party",
+          "bytes": 905994
+        },
+        {
+          "nasa_id": "PIA03515",
+          "title": "All Pillars Point to Eta",
+          "credit": "NASA/JPL-Caltech/University of Colorado<br /> Animation: NASA/JPL-Caltech/NOAO/AURA/NSF",
+          "width": 6614,
+          "height": 5196,
+          "rights": "nasa_public_domain",
+          "bytes": 3753951
+        },
+        {
+          "nasa_id": "PIA13112",
+          "title": "Heart and Soul",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 7252,
+          "height": 5142,
+          "rights": "nasa_public_domain",
+          "bytes": 5117802
+        },
+        {
+          "nasa_id": "PIA23121",
+          "title": "Space Butterfly",
+          "credit": "NASA/JPL-Caltech",
+          "width": 4600,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 1243620
+        },
+        {
+          "nasa_id": "PIA23126",
+          "title": "Cepheus C and Cepheus B Region by Spitzer (Two-Instrument)",
+          "credit": "NASA/JPL-Caltech",
+          "width": 14391,
+          "height": 6232,
+          "rights": "nasa_public_domain",
+          "bytes": 6984262
+        },
+        {
+          "nasa_id": "PIA10182",
+          "title": "Young Stars in Their Baby Blanket of Dust",
+          "credit": "NASA/JPL-Caltech/Harvard-Smithsonian CfA",
+          "width": 6020,
+          "height": 2905,
+          "rights": "nasa_public_domain",
+          "bytes": 1070248
+        },
+        {
+          "nasa_id": "PIA13240",
+          "title": "Dragon Lair",
+          "credit": "NASA/JPL-Caltech/Penn State/DSS",
+          "width": 7600,
+          "height": 3700,
+          "rights": "nasa_public_domain",
+          "bytes": 6571810
+        },
+        {
+          "nasa_id": "PIA09178",
+          "title": "Comets Kick up Dust in Helix Nebula",
+          "credit": "NASA/JPL-Caltech/Univ.of Ariz.",
+          "width": 4279,
+          "height": 3559,
+          "rights": "nasa_public_domain",
+          "bytes": 1949273
+        },
+        {
+          "nasa_id": "PIA13448",
+          "title": "A Flame in Orion Belt",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 4000,
+          "height": 4700,
+          "rights": "nasa_public_domain",
+          "bytes": 979492
+        },
+        {
+          "nasa_id": "PIA17257",
+          "title": "The Tortured Clouds of Eta Carinae",
+          "credit": "NASA/JPL-Caltech",
+          "width": 6400,
+          "height": 6400,
+          "rights": "nasa_public_domain",
+          "bytes": 5546224
+        },
+        {
+          "nasa_id": "PIA18249",
+          "title": "Inside the Flame Nebula",
+          "credit": "X-ray: NASA/CXC/PSU/K.Getman, E.Feigelson, M.Kuhn and the MYStIX team; Infrared: NASA/JPL-Caltech",
+          "width": 3600,
+          "height": 3600,
+          "rights": "third_party",
+          "bytes": 880569
+        },
+        {
+          "nasa_id": "PIA15635",
+          "title": "A Different View of the Flame Nebula",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 5525,
+          "height": 5535,
+          "rights": "nasa_public_domain",
+          "bytes": 1772081
+        },
+        {
+          "nasa_id": "PIA13126",
+          "title": "WISE Captures the Unicorn Rose",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 4600,
+          "height": 5200,
+          "rights": "nasa_public_domain",
+          "bytes": 1400680
+        },
+        {
+          "nasa_id": "PIA13453",
+          "title": "WISE Catches the Lagoon Nebula in Center of Action",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 4095,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 1973196
+        },
+        {
+          "nasa_id": "PIA13118",
+          "title": "WISE Spies the Tarantula Nebula",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 3760,
+          "height": 3090,
+          "rights": "nasa_public_domain",
+          "bytes": 882426
+        },
+        {
+          "nasa_id": "PIA13125",
+          "title": "Omega Centauri",
+          "credit": "NASA/JPL-Caltech/UCLA",
+          "width": 3906,
+          "height": 3084,
+          "rights": "nasa_public_domain",
+          "bytes": 1333863
+        },
+        {
+          "nasa_id": "PIA15626",
+          "title": "Cygnus-X: The Cool Swan Glowing in Flight",
+          "credit": "ESA/PACS/SPIRE/Martin Hennemann & Frederique Motte, Laboratoire AIM Paris-Saclay, CEA/Irfu -- CNRS/INSU -- Univ. Paris Diderot, France",
+          "width": 5897,
+          "height": 2151,
+          "rights": "third_party",
+          "bytes": 968896
+        },
+        {
+          "nasa_id": "PIA03031",
+          "title": "Amazing Andromeda in Red",
+          "credit": "NASA/JPL-Caltech/Univ. of Ariz.<br />Figure 3: NOAO/AURA/NSF",
+          "width": 8193,
+          "height": 2410,
+          "rights": "nasa_public_domain",
+          "bytes": 3252320
+        },
+        {
+          "nasa_id": "PIA08506",
+          "title": "Fade to Red",
+          "credit": "NASA/JPL-Caltech/Harvard-Smithsonian CfA/NOAO",
+          "width": 14772,
+          "height": 4953,
+          "rights": "nasa_public_domain",
+          "bytes": 10513002
+        },
+        {
+          "nasa_id": "PIA23405",
+          "title": "Perseus Molecular Cloud",
+          "credit": "NASA/JPL-Caltech",
+          "width": 15950,
+          "height": 6500,
+          "rights": "nasa_public_domain",
+          "bytes": 7177288
+        },
+        {
+          "nasa_id": "PIA03239",
+          "title": "A Glimpse of the Milky Way",
+          "credit": "NASA/JPL-Caltech/University of Wisconsin",
+          "width": 27000,
+          "height": 6000,
+          "rights": "nasa_public_domain",
+          "bytes": 37058332
+        },
+        {
+          "nasa_id": "PIA09958",
+          "title": "Mira Soars Through the Sky",
+          "credit": "NASA/JPL-Caltech",
+          "width": 6000,
+          "height": 1500,
+          "rights": "nasa_public_domain",
+          "bytes": 1120416
+        }
+      ]
     },
     {
-     "nasa_id": "PIA14415",
-     "title": "A New View of the Tarantula Nebula",
-     "credit": "X-ray: NASA/CXC/PSU/L.Townsley et al.; Optical: NASA/STScI; Infrared: NASA/JPL/PSU/L.Townsley et al.",
-     "width": 3600,
-     "height": 2880,
-     "rights": "third_party",
-     "bytes": 1779562
+      "id": "hubble",
+      "name": "Hubble & Webb",
+      "items": [
+        {
+          "nasa_id": "PIA03606",
+          "title": "Most Detailed Image of the Crab Nebula",
+          "credit": "NASA/ESA/JPL/Arizona State Univ.",
+          "width": 3864,
+          "height": 3864,
+          "rights": "nasa_public_domain",
+          "bytes": 1931304
+        },
+        {
+          "nasa_id": "PIA18164",
+          "title": "Iridescent Glory of Nearby Helix Nebula",
+          "credit": "NASA/STScI",
+          "width": 16000,
+          "height": 16000,
+          "rights": "nasa_public_domain",
+          "bytes": 27727454
+        },
+        {
+          "nasa_id": "PIA14415",
+          "title": "A New View of the Tarantula Nebula",
+          "credit": "X-ray: NASA/CXC/PSU/L.Townsley et al.; Optical: NASA/STScI; Infrared: NASA/JPL/PSU/L.Townsley et al.",
+          "width": 3600,
+          "height": 2880,
+          "rights": "third_party",
+          "bytes": 1779562
+        },
+        {
+          "nasa_id": "PIA03096",
+          "title": "Towering Infernos",
+          "credit": "IRAC Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/ESA/STScI<br />Visible Light Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/DSS",
+          "width": 3426,
+          "height": 2548,
+          "rights": "third_party",
+          "bytes": 905994
+        },
+        {
+          "nasa_id": "PIA17563",
+          "title": "Crab Nebula, as Seen by Herschel and Hubble",
+          "credit": "ESA/Herschel/PACS/MESS Key Programme Supernova Remnant Team; NASA, ESA and Allison Loll/Jeff Hester Arizona State University",
+          "width": 3864,
+          "height": 3864,
+          "rights": "third_party",
+          "bytes": 1210830
+        },
+        {
+          "nasa_id": "A Galactic Spectacle_4862916839_o",
+          "title": "A Galactic Spectacle",
+          "credit": "NASA Goddard Photo and Video",
+          "width": 3545,
+          "height": 3600,
+          "rights": "third_party",
+          "bytes": 5500704
+        },
+        {
+          "nasa_id": "PIA20468",
+          "title": "Hubble Unveils a Tapestry of Dazzling Diamond-Like Stars",
+          "credit": "NASA/STScI",
+          "width": 3906,
+          "height": 3906,
+          "rights": "nasa_public_domain",
+          "bytes": 1435729
+        },
+        {
+          "nasa_id": "PIA25433",
+          "title": "The Eagle Nebula Observed by WISE",
+          "credit": "NASA/JPL-Caltech",
+          "width": 3400,
+          "height": 3400,
+          "rights": "nasa_public_domain",
+          "bytes": 1009737
+        },
+        {
+          "nasa_id": "PIA10237",
+          "title": "Astronomers Uncover One of the Youngest and Brightest Galaxies in the Early Universe",
+          "credit": "NASA/ESA/JPL-Caltech/STScI",
+          "width": 3813,
+          "height": 3367,
+          "rights": "nasa_public_domain",
+          "bytes": 3236269
+        },
+        {
+          "nasa_id": "potw1903a",
+          "title": "Peering into the past",
+          "credit": "ESA/Hubble & NASA",
+          "width": 3499,
+          "height": 2496,
+          "rights": "third_party",
+          "bytes": 3155492
+        },
+        {
+          "nasa_id": "PIA10392",
+          "title": "NGC 6090 - a Pair of Spiral Galaxies",
+          "credit": "NASA, ESA, the Hubble Heritage Team STScI/AURA-ESA/Hubble Collaboration, A. Evans University of Virginia, Charlottesville/NRAO/Stony Brook University, and G. Ostlin Stockholm University",
+          "width": 3481,
+          "height": 3481,
+          "rights": "third_party",
+          "bytes": 1483733
+        },
+        {
+          "nasa_id": "PIA20054",
+          "title": "Faint Compact Galaxy in the Early Universe",
+          "credit": "NASA/ESA/Pontificia Universidad Cat&oacute;lica de Chile",
+          "width": 4169,
+          "height": 4633,
+          "rights": "third_party",
+          "bytes": 2763272
+        }
+      ]
     },
     {
-     "nasa_id": "PIA18164",
-     "title": "Iridescent Glory of Nearby Helix Nebula",
-     "credit": "NASA/STScI",
-     "width": 16000,
-     "height": 16000,
-     "rights": "nasa_public_domain",
-     "bytes": 27727454
+      "id": "earth",
+      "name": "Earth from space",
+      "items": [
+        {
+          "nasa_id": "iss058e005282",
+          "title": "View of the Earth's limb with an aurora",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 6262581
+        },
+        {
+          "nasa_id": "iss072e905240",
+          "title": "Egypt's Nile Delta region",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9422471
+        },
+        {
+          "nasa_id": "iss072e447465",
+          "title": "The well-lit city of Dubai, United Arab Emirates",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 15151160
+        },
+        {
+          "nasa_id": "iss064e029306",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9588622
+        },
+        {
+          "nasa_id": "iss069e085276",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 6183667
+        },
+        {
+          "nasa_id": "iss071e009150",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 3119639
+        },
+        {
+          "nasa_id": "iss071e082829",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9197407
+        },
+        {
+          "nasa_id": "iss071e230735",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 11114872
+        },
+        {
+          "nasa_id": "iss071e378611",
+          "title": "Abu Dhabi, the capital of the United Arab Emirates on the Persian Gulf coast",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 11814342
+        },
+        {
+          "nasa_id": "iss071e413856",
+          "title": "Earth from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 12039814
+        },
+        {
+          "nasa_id": "iss071e414110",
+          "title": "The Strait of Gibraltar",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10856539
+        },
+        {
+          "nasa_id": "iss072e068304",
+          "title": "In Ghar, Algeria, in the Sahara Desert",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10777698
+        },
+        {
+          "nasa_id": "iss072e397228",
+          "title": "The Brahmaputra River in eastern India at the foot of the Himalayas",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10129237
+        },
+        {
+          "nasa_id": "iss073e0247372",
+          "title": "Artificial islands built on the Persian Gulf coast of Dubai, United Arab Emirates",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10876750
+        },
+        {
+          "nasa_id": "PIA03851",
+          "title": "Manaus, Brazil",
+          "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
+          "width": 3885,
+          "height": 2852,
+          "rights": "third_party",
+          "bytes": 2898054
+        },
+        {
+          "nasa_id": "41c-39-1973",
+          "title": "Earth observations taken during STS-41C",
+          "credit": "NASA/JSC",
+          "width": 4133,
+          "height": 4133,
+          "rights": "nasa_public_domain",
+          "bytes": 4560401
+        },
+        {
+          "nasa_id": "sts072-709-063",
+          "title": "Sahara Desert, Niger",
+          "credit": "NASA/JSC",
+          "width": 4648,
+          "height": 4648,
+          "rights": "nasa_public_domain",
+          "bytes": 4782474
+        },
+        {
+          "nasa_id": "sts081-711-009",
+          "title": "Earth observations taken during STS-81 mission",
+          "credit": "NASA/JSC",
+          "width": 4000,
+          "height": 4004,
+          "rights": "nasa_public_domain",
+          "bytes": 10375350
+        },
+        {
+          "nasa_id": "PIA03497",
+          "title": "Mississippi River Delta",
+          "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
+          "width": 3594,
+          "height": 3819,
+          "rights": "third_party",
+          "bytes": 3451046
+        },
+        {
+          "nasa_id": "PIA11084",
+          "title": "Rub al Khali, Arabia",
+          "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
+          "width": 3656,
+          "height": 4124,
+          "rights": "third_party",
+          "bytes": 3207422
+        },
+        {
+          "nasa_id": "STS106-704-092",
+          "title": "The Aral Sea, Kazakhstan taken from Atlantis during STS-106",
+          "credit": "NASA/JSC",
+          "width": 4049,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 3604626
+        },
+        {
+          "nasa_id": "PIA03875",
+          "title": "Yellowstone Park",
+          "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
+          "width": 4812,
+          "height": 4642,
+          "rights": "third_party",
+          "bytes": 6527039
+        },
+        {
+          "nasa_id": "iss067e003783",
+          "title": "Earth Observation",
+          "credit": "Communications RF Onboard Networks Utilization Specialist (CRONUS)",
+          "width": 4928,
+          "height": 2768,
+          "rights": "third_party",
+          "bytes": 4194225
+        }
+      ]
     },
     {
-     "nasa_id": "PIA09962",
-     "title": "Spitzer Celebrates Fourth Anniversary with Celestial Fireworks",
-     "credit": "NASA/JPL-Caltech",
-     "width": 4370,
-     "height": 4070,
-     "rights": "nasa_public_domain",
-     "bytes": 2383237
+      "id": "planets_moons",
+      "name": "Planets & moons",
+      "items": [
+        {
+          "nasa_id": "PIA21780",
+          "title": "Juno's Eighth Close Approach to Jupiter",
+          "credit": "Enhanced Image by Gerald Eichstadt and Sean Doran (CC BY-NC-SA) based on images provided Courtesy of NASA/JPL-Caltech/SwRI/MSSS",
+          "width": 6392,
+          "height": 5000,
+          "rights": "third_party",
+          "bytes": 2113153
+        },
+        {
+          "nasa_id": "PIA16827",
+          "title": "Repeated Flybys Yield a Pole-to-Pole View of Europa",
+          "credit": "NASA/JPL-Caltech/University of Arizona",
+          "width": 4200,
+          "height": 5814,
+          "rights": "nasa_public_domain",
+          "bytes": 2896938
+        },
+        {
+          "nasa_id": "PIA00317",
+          "title": "Global Color Mosaic of Triton",
+          "credit": "NASA/JPL/USGS",
+          "width": 4500,
+          "height": 3500,
+          "rights": "nasa_public_domain",
+          "bytes": 2064950
+        },
+        {
+          "nasa_id": "PIA07746",
+          "title": "Dione in Full View",
+          "credit": "NASA/JPL/Space Science Institute",
+          "width": 3875,
+          "height": 3875,
+          "rights": "nasa_public_domain",
+          "bytes": 1548745
+        },
+        {
+          "nasa_id": "PIA22941",
+          "title": "South Equatorial Belt Brown Barge Close-up",
+          "credit": "NASA/JPL",
+          "width": 4096,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 1103931
+        },
+        {
+          "nasa_id": "PIA13508",
+          "title": "The Impressive Rays of Hokusai",
+          "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+          "width": 5375,
+          "height": 3800,
+          "rights": "nasa_public_domain",
+          "bytes": 1814654
+        },
+        {
+          "nasa_id": "PIA13840",
+          "title": "High-Resolution View from Mercury Flyby 1",
+          "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+          "width": 4575,
+          "height": 4575,
+          "rights": "nasa_public_domain",
+          "bytes": 1886938
+        },
+        {
+          "nasa_id": "PIA22939",
+          "title": "Juno Captures 'Brown Barge'",
+          "credit": "NASA/JPL",
+          "width": 6000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 1792840
+        },
+        {
+          "nasa_id": "PIA08362",
+          "title": "Blinding Saturn",
+          "credit": "NASA/JPL/Space Science Institute",
+          "width": 4088,
+          "height": 2908,
+          "rights": "nasa_public_domain",
+          "bytes": 675877
+        },
+        {
+          "nasa_id": "PIA13675",
+          "title": "Mercury Caloris Basin, One of the Largest Impact Basins in the Solar System",
+          "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+          "width": 4200,
+          "height": 4200,
+          "rights": "nasa_public_domain",
+          "bytes": 2841984
+        }
+      ]
     },
     {
-     "nasa_id": "PIA13014",
-     "title": "Soul Nebula",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 6660,
-     "height": 3482,
-     "rights": "nasa_public_domain",
-     "bytes": 2079063
+      "id": "mars",
+      "name": "Mars",
+      "items": [
+        {
+          "nasa_id": "PIA13794",
+          "title": "Color Panorama of Santa Maria Crater for Opportunity Anniversary",
+          "credit": "NASA/JPL-Caltech/Cornell/ASU",
+          "width": 14745,
+          "height": 4000,
+          "rights": "nasa_public_domain",
+          "bytes": 4201131
+        },
+        {
+          "nasa_id": "PIA25406",
+          "title": "Perseverance's Panorama of Potential Mars Sample Return Landing Site",
+          "credit": "NASA/JPL-Caltech",
+          "width": 16287,
+          "height": 4459,
+          "rights": "nasa_public_domain",
+          "bytes": 5310873
+        },
+        {
+          "nasa_id": "PIA10213",
+          "title": "D-Star Panorama by Opportunity",
+          "credit": "NASA/JPL-Caltech/Cornell University",
+          "width": 7581,
+          "height": 3151,
+          "rights": "nasa_public_domain",
+          "bytes": 2238733
+        },
+        {
+          "nasa_id": "PIA24622",
+          "title": "Curiosity Spots Clouds Over Mont Mercou",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 7000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 1303520
+        },
+        {
+          "nasa_id": "PIA18608",
+          "title": "Curiosity Mars Rover Approach to Pahrump Hills",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 6886,
+          "height": 2279,
+          "rights": "nasa_public_domain",
+          "bytes": 2460753
+        },
+        {
+          "nasa_id": "PIA23624",
+          "title": "Curiosity at the Hutton Drill Site",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 18030,
+          "height": 11428,
+          "rights": "nasa_public_domain",
+          "bytes": 14930020
+        },
+        {
+          "nasa_id": "PIA00422",
+          "title": "Valles Marineris",
+          "credit": "NASA/JPL/USGS",
+          "width": 9002,
+          "height": 3196,
+          "rights": "nasa_public_domain",
+          "bytes": 3637536
+        },
+        {
+          "nasa_id": "PIA10007",
+          "title": "Duck Bay, Victoria Crater",
+          "credit": "NASA/JPL",
+          "width": 15049,
+          "height": 2217,
+          "rights": "nasa_public_domain",
+          "bytes": 2923985
+        },
+        {
+          "nasa_id": "PIA08813",
+          "title": "Victoria Crater at Meridiani Planum",
+          "credit": "NASA/JPL-Caltech/University of Arizona/Cornell/Ohio State University",
+          "width": 4045,
+          "height": 5085,
+          "rights": "nasa_public_domain",
+          "bytes": 3179547
+        },
+        {
+          "nasa_id": "PIA21782",
+          "title": "Mars and the Amazing Technicolor Ejecta Blanket",
+          "credit": "NASA/JPL-Caltech/Univ. of Arizona",
+          "width": 4500,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 17755875
+        },
+        {
+          "nasa_id": "PIA04293",
+          "title": "Eberswalde Delta in High Resolution",
+          "credit": "NASA/JPL/MSSS",
+          "width": 4405,
+          "height": 4976,
+          "rights": "nasa_public_domain",
+          "bytes": 4645861
+        },
+        {
+          "nasa_id": "PIA11433",
+          "title": "Three Craters",
+          "credit": "NASA/JPL-Caltech/UTA/UA/MSSS/ESA/DLR/JPL Solar System Visualization Project",
+          "width": 3400,
+          "height": 4400,
+          "rights": "nasa_public_domain",
+          "bytes": 1521028
+        },
+        {
+          "nasa_id": "PIA25212",
+          "title": "Jezero Crater's Delta Is Getting Closer",
+          "credit": "NASA/JPL-Caltech/ASU/MSSS",
+          "width": 27174,
+          "height": 4189,
+          "rights": "nasa_public_domain",
+          "bytes": 14780962
+        },
+        {
+          "nasa_id": "PIA00169",
+          "title": "Mc-9 Tharsis Region",
+          "credit": "NASA/JPL/USGS",
+          "width": 7170,
+          "height": 4991,
+          "rights": "nasa_public_domain",
+          "bytes": 3174703
+        },
+        {
+          "nasa_id": "PIA19803",
+          "title": "Curiosity Rover View of Alluring Martian Geology Ahead",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 7765,
+          "height": 2000,
+          "rights": "nasa_public_domain",
+          "bytes": 2374765
+        },
+        {
+          "nasa_id": "PIA22313",
+          "title": "Curiosity is Ready for Clay",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 8000,
+          "height": 2583,
+          "rights": "nasa_public_domain",
+          "bytes": 3599915
+        },
+        {
+          "nasa_id": "PIA05570",
+          "title": "Bonneville",
+          "credit": "NASA/JPL/Cornell",
+          "width": 13062,
+          "height": 3538,
+          "rights": "nasa_public_domain",
+          "bytes": 3911534
+        },
+        {
+          "nasa_id": "PIA19393",
+          "title": "Rock Spire in Spirit of St. Louis Crater on Mars",
+          "credit": "NASA/JPL-Caltech/Cornell Univ./Arizona State Univ.",
+          "width": 6322,
+          "height": 2492,
+          "rights": "nasa_public_domain",
+          "bytes": 1311752
+        },
+        {
+          "nasa_id": "PIA25830",
+          "title": "Mastcam-Z's View of 'Pinestand'",
+          "credit": "NASA/JPL-Caltech/ASU/MSSS",
+          "width": 8323,
+          "height": 3435,
+          "rights": "nasa_public_domain",
+          "bytes": 3230964
+        },
+        {
+          "nasa_id": "PIA05591",
+          "title": "Spirit Destination panorama",
+          "credit": "NASA/JPL/Cornell",
+          "width": 10992,
+          "height": 2827,
+          "rights": "nasa_public_domain",
+          "bytes": 4164651
+        },
+        {
+          "nasa_id": "PIA02695",
+          "title": "Payson Panorama in False Color",
+          "credit": "NASA/JPL-Caltech/USGS/Cornell University",
+          "width": 5295,
+          "height": 1950,
+          "rights": "nasa_public_domain",
+          "bytes": 1134709
+        },
+        {
+          "nasa_id": "PIA17595",
+          "title": "View of Yellowknife Bay Formation, with Drilling Sites",
+          "credit": "NASA/JPL-Caltech/MSSS",
+          "width": 9170,
+          "height": 3590,
+          "rights": "nasa_public_domain",
+          "bytes": 6713137
+        }
+      ]
     },
     {
-     "nasa_id": "PIA08787",
-     "title": "Amazing Andromeda Galaxy",
-     "credit": "NASA/JPL-Caltech",
-     "width": 7430,
-     "height": 2410,
-     "rights": "nasa_public_domain",
-     "bytes": 3430846
+      "id": "moon",
+      "name": "The Moon",
+      "items": [
+        {
+          "nasa_id": "iss072e618284",
+          "title": "The full Moon above Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4659306
+        },
+        {
+          "nasa_id": "iss064e027820",
+          "title": "iss064e027820",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1344358
+        },
+        {
+          "nasa_id": "iss073e0118626",
+          "title": "The waning crescent Moon above Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2021794
+        },
+        {
+          "nasa_id": "iss040e005986",
+          "title": "Moon and Earths horizon",
+          "credit": "Steve Swanson",
+          "width": 4256,
+          "height": 2832,
+          "rights": "third_party",
+          "bytes": 1215040
+        },
+        {
+          "nasa_id": "art002e009286",
+          "title": "Peeking at the Earth",
+          "credit": "NASA",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1516709
+        },
+        {
+          "nasa_id": "art002e009287",
+          "title": "A New View of the Moon",
+          "credit": "NASA",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1180534
+        },
+        {
+          "nasa_id": "GRC-2025-C-01602",
+          "title": "Blood Moon and Lunar Eclipse",
+          "credit": "NASA/Sara Lowthian-Hanna",
+          "width": 5715,
+          "height": 3810,
+          "rights": "nasa_public_domain",
+          "bytes": 3504885
+        },
+        {
+          "nasa_id": "GRC-2025-C-01605",
+          "title": "Total Lunar Eclipse & Blood Moon 2025",
+          "credit": "NASA/GRC/Jordan Cochran",
+          "width": 18000,
+          "height": 9205,
+          "rights": "nasa_public_domain",
+          "bytes": 17532266
+        },
+        {
+          "nasa_id": "GRC-2025-C-01610",
+          "title": "Total Lunar Eclipse & Blood Moon 2025",
+          "credit": "NASA/Jordan Cochran",
+          "width": 6000,
+          "height": 3994,
+          "rights": "nasa_public_domain",
+          "bytes": 1489050
+        },
+        {
+          "nasa_id": "as11-44-6553",
+          "title": "Apollo 11 Mission image - View of moon limb,with Earth on the horizon,Mare Smythii Region",
+          "credit": "NASA/JSC",
+          "width": 4136,
+          "height": 4136,
+          "rights": "nasa_public_domain",
+          "bytes": 1004493
+        },
+        {
+          "nasa_id": "as08-13-2329",
+          "title": "Apollo 8 Mission image, Moon with Earth over horizon and T/O 28",
+          "credit": "NASA/JSC",
+          "width": 5262,
+          "height": 5122,
+          "rights": "nasa_public_domain",
+          "bytes": 1473536
+        },
+        {
+          "nasa_id": "sts070-701-070",
+          "title": "Moon set over earth limb",
+          "credit": "NASA/JSC",
+          "width": 4118,
+          "height": 4118,
+          "rights": "nasa_public_domain",
+          "bytes": 1262491
+        },
+        {
+          "nasa_id": "NHQ201712030001",
+          "title": "Supermoon",
+          "credit": "NASA/Bill Ingalls",
+          "width": 7077,
+          "height": 3501,
+          "rights": "nasa_public_domain",
+          "bytes": 9074155
+        },
+        {
+          "nasa_id": "NHQ202012290002",
+          "title": "Full Moon",
+          "credit": "NASA/Bill Ingalls",
+          "width": 3712,
+          "height": 4496,
+          "rights": "nasa_public_domain",
+          "bytes": 13133488
+        },
+        {
+          "nasa_id": "art002e020686",
+          "title": "Orientale Basin at the Edge of Light",
+          "credit": "NASA",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1897226
+        },
+        {
+          "nasa_id": "art002e012702",
+          "title": "Poynting and Keeler Craters on the Lunar Far Side",
+          "credit": "NASA",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1202878
+        },
+        {
+          "nasa_id": "PIA18033",
+          "title": "Earth",
+          "credit": "NASA",
+          "width": 8000,
+          "height": 8000,
+          "rights": "nasa_public_domain",
+          "bytes": 7246556
+        },
+        {
+          "nasa_id": "MAF_20260303_LunarEclipse-comp",
+          "title": "Total Lunar Eclipse 2026 – New Orleans",
+          "credit": "Eric Bordelon",
+          "width": 4940,
+          "height": 4964,
+          "rights": "third_party",
+          "bytes": 11911286
+        }
+      ]
     },
     {
-     "nasa_id": "PIA16884",
-     "title": "Taken Under the Wing of the Small Magellanic Cloud",
-     "credit": "NASA/CXC/JPL-Caltech/STScI",
-     "width": 3600,
-     "height": 3600,
-     "rights": "nasa_public_domain",
-     "bytes": 1690584
+      "id": "sun",
+      "name": "The Sun",
+      "items": [
+        {
+          "nasa_id": "GRC-2024-C-02612",
+          "title": "2024 Total Solar Eclipse",
+          "credit": "NASA/GRC/Jordan Salkin",
+          "width": 6000,
+          "height": 4000,
+          "rights": "nasa_public_domain",
+          "bytes": 3487245
+        },
+        {
+          "nasa_id": "GRC-2024-C-02634",
+          "title": "2024 Total Solar Eclipse",
+          "credit": "NASA/GRC/Jordan Salkin",
+          "width": 6000,
+          "height": 4004,
+          "rights": "nasa_public_domain",
+          "bytes": 3594901
+        },
+        {
+          "nasa_id": "art002e016318",
+          "title": "Orion and the Eclipse",
+          "credit": "NASA",
+          "width": 4000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 723454
+        },
+        {
+          "nasa_id": "art002e016324",
+          "title": "Solar Eclipse During Artemis II",
+          "credit": "NASA",
+          "width": 4000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 657266
+        },
+        {
+          "nasa_id": "NHQ202106250002",
+          "title": "ISS Solar Transit",
+          "credit": "NASA/Joel Kowsky",
+          "width": 3484,
+          "height": 3484,
+          "rights": "nasa_public_domain",
+          "bytes": 13045049
+        },
+        {
+          "nasa_id": "NHQ202106100006",
+          "title": "Partial Solar Eclipse",
+          "credit": "NASA/Aubrey Gemignani",
+          "width": 5061,
+          "height": 3214,
+          "rights": "nasa_public_domain",
+          "bytes": 4912972
+        },
+        {
+          "nasa_id": "NHQ202608120202",
+          "title": "2026 Total Solar Eclipse",
+          "credit": "NASA/Bill Ingalls",
+          "width": 5673,
+          "height": 3191,
+          "rights": "nasa_public_domain",
+          "bytes": 2219717
+        },
+        {
+          "nasa_id": "NHQ202404080001",
+          "title": "2024 Total Solar Eclipse",
+          "credit": "NASA/Aubrey Gemignani",
+          "width": 4513,
+          "height": 2753,
+          "rights": "nasa_public_domain",
+          "bytes": 7666532
+        },
+        {
+          "nasa_id": "GRC-2024-C-02643",
+          "title": "2024 Total Solar Eclipse",
+          "credit": "NASA/GRC/Jordan Salkin",
+          "width": 6000,
+          "height": 4004,
+          "rights": "nasa_public_domain",
+          "bytes": 3214217
+        },
+        {
+          "nasa_id": "GRC-2024-C-02645",
+          "title": "2024 Total Solar Eclipse",
+          "credit": "NASA/GRC/Jordan Salkin",
+          "width": 6000,
+          "height": 4004,
+          "rights": "nasa_public_domain",
+          "bytes": 5681770
+        },
+        {
+          "nasa_id": "AFRC2017-0233-005",
+          "title": "2017 Total Solar Eclipse",
+          "credit": "NASA/Carla Thomas",
+          "width": 5303,
+          "height": 3535,
+          "rights": "nasa_public_domain",
+          "bytes": 9828794
+        },
+        {
+          "nasa_id": "AFRC2017-0233-007",
+          "title": "2017 Total Solar Eclipse",
+          "credit": "NASA/Carla Thomas",
+          "width": 5101,
+          "height": 3401,
+          "rights": "nasa_public_domain",
+          "bytes": 7156937
+        },
+        {
+          "nasa_id": "NHQ202608120105",
+          "title": "2026 Partial Solar Eclipse",
+          "credit": "NASA/Joel Kowsky",
+          "width": 4086,
+          "height": 4086,
+          "rights": "nasa_public_domain",
+          "bytes": 10499081
+        },
+        {
+          "nasa_id": "NHQ201708210101",
+          "title": "2017 Total Solar Eclipse",
+          "credit": "(NASA/Aubrey Gemignani)",
+          "width": 3987,
+          "height": 2588,
+          "rights": "third_party",
+          "bytes": 7501768
+        }
+      ]
     },
     {
-     "nasa_id": "PIA17563",
-     "title": "Crab Nebula, as Seen by Herschel and Hubble",
-     "credit": "ESA/Herschel/PACS/MESS Key Programme Supernova Remnant Team; NASA, ESA and Allison Loll/Jeff Hester Arizona State University",
-     "width": 3864,
-     "height": 3864,
-     "rights": "third_party",
-     "bytes": 1210830
-    },
-    {
-     "nasa_id": "PIA15415",
-     "title": "Cygnus Loop Nebula",
-     "credit": "NASA/JPL-Caltech",
-     "width": 6000,
-     "height": 6000,
-     "rights": "nasa_public_domain",
-     "bytes": 5264574
-    },
-    {
-     "nasa_id": "PIA13845",
-     "title": "North America Nebula in Different Lights",
-     "credit": "NASA/JPL-Caltech",
-     "width": 6800,
-     "height": 6800,
-     "rights": "nasa_public_domain",
-     "bytes": 7552701
-    },
-    {
-     "nasa_id": "A Galactic Spectacle_4862916839_o",
-     "title": "A Galactic Spectacle",
-     "credit": "NASA Goddard Photo and Video",
-     "width": 3545,
-     "height": 3600,
-     "rights": "third_party",
-     "bytes": 5500704
-    },
-    {
-     "nasa_id": "PIA03096",
-     "title": "Towering Infernos",
-     "credit": "IRAC Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/ESA/STScI<br />Visible Light Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/DSS",
-     "width": 3426,
-     "height": 2548,
-     "rights": "third_party",
-     "bytes": 905994
-    },
-    {
-     "nasa_id": "PIA03515",
-     "title": "All Pillars Point to Eta",
-     "credit": "NASA/JPL-Caltech/University of Colorado<br /> Animation: NASA/JPL-Caltech/NOAO/AURA/NSF",
-     "width": 6614,
-     "height": 5196,
-     "rights": "nasa_public_domain",
-     "bytes": 3753951
-    },
-    {
-     "nasa_id": "PIA13112",
-     "title": "Heart and Soul",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 7252,
-     "height": 5142,
-     "rights": "nasa_public_domain",
-     "bytes": 5117802
-    },
-    {
-     "nasa_id": "PIA23121",
-     "title": "Space Butterfly",
-     "credit": "NASA/JPL-Caltech",
-     "width": 4600,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 1243620
-    },
-    {
-     "nasa_id": "PIA23126",
-     "title": "Cepheus C and Cepheus B Region by Spitzer (Two-Instrument)",
-     "credit": "NASA/JPL-Caltech",
-     "width": 14391,
-     "height": 6232,
-     "rights": "nasa_public_domain",
-     "bytes": 6984262
-    },
-    {
-     "nasa_id": "PIA10182",
-     "title": "Young Stars in Their Baby Blanket of Dust",
-     "credit": "NASA/JPL-Caltech/Harvard-Smithsonian CfA",
-     "width": 6020,
-     "height": 2905,
-     "rights": "nasa_public_domain",
-     "bytes": 1070248
-    },
-    {
-     "nasa_id": "PIA13240",
-     "title": "Dragon Lair",
-     "credit": "NASA/JPL-Caltech/Penn State/DSS",
-     "width": 7600,
-     "height": 3700,
-     "rights": "nasa_public_domain",
-     "bytes": 6571810
-    },
-    {
-     "nasa_id": "PIA09178",
-     "title": "Comets Kick up Dust in Helix Nebula",
-     "credit": "NASA/JPL-Caltech/Univ.of Ariz.",
-     "width": 4279,
-     "height": 3559,
-     "rights": "nasa_public_domain",
-     "bytes": 1949273
-    },
-    {
-     "nasa_id": "PIA13448",
-     "title": "A Flame in Orion Belt",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 4000,
-     "height": 4700,
-     "rights": "nasa_public_domain",
-     "bytes": 979492
-    },
-    {
-     "nasa_id": "PIA17257",
-     "title": "The Tortured Clouds of Eta Carinae",
-     "credit": "NASA/JPL-Caltech",
-     "width": 6400,
-     "height": 6400,
-     "rights": "nasa_public_domain",
-     "bytes": 5546224
-    },
-    {
-     "nasa_id": "PIA18249",
-     "title": "Inside the Flame Nebula",
-     "credit": "X-ray: NASA/CXC/PSU/K.Getman, E.Feigelson, M.Kuhn and the MYStIX team; Infrared: NASA/JPL-Caltech",
-     "width": 3600,
-     "height": 3600,
-     "rights": "third_party",
-     "bytes": 880569
-    },
-    {
-     "nasa_id": "PIA15635",
-     "title": "A Different View of the Flame Nebula",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 5525,
-     "height": 5535,
-     "rights": "nasa_public_domain",
-     "bytes": 1772081
-    },
-    {
-     "nasa_id": "PIA13126",
-     "title": "WISE Captures the Unicorn Rose",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 4600,
-     "height": 5200,
-     "rights": "nasa_public_domain",
-     "bytes": 1400680
-    },
-    {
-     "nasa_id": "PIA13453",
-     "title": "WISE Catches the Lagoon Nebula in Center of Action",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 4095,
-     "height": 4095,
-     "rights": "nasa_public_domain",
-     "bytes": 1973196
-    },
-    {
-     "nasa_id": "PIA13118",
-     "title": "WISE Spies the Tarantula Nebula",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 3760,
-     "height": 3090,
-     "rights": "nasa_public_domain",
-     "bytes": 882426
-    },
-    {
-     "nasa_id": "PIA13125",
-     "title": "Omega Centauri",
-     "credit": "NASA/JPL-Caltech/UCLA",
-     "width": 3906,
-     "height": 3084,
-     "rights": "nasa_public_domain",
-     "bytes": 1333863
+      "id": "aurora_night",
+      "name": "Auroras & Earth at night",
+      "items": [
+        {
+          "nasa_id": "iss066e146457",
+          "title": "Aurora from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 5754273
+        },
+        {
+          "nasa_id": "iss072e159172",
+          "title": "The aurora borealis blankets the Earth",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10439603
+        },
+        {
+          "nasa_id": "54054828189_08b2de91bc_o",
+          "title": "Star trails glitter above Earth's atmosphere",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10974453
+        },
+        {
+          "nasa_id": "iss044e045215",
+          "title": "Milky Way time lapse",
+          "credit": "Kjell Lindgren",
+          "width": 4928,
+          "height": 3280,
+          "rights": "third_party",
+          "bytes": 7845901
+        },
+        {
+          "nasa_id": "iss036e025984",
+          "title": "Earth Observation",
+          "credit": "NASA/JSC",
+          "width": 4256,
+          "height": 2832,
+          "rights": "nasa_public_domain",
+          "bytes": 2464630
+        },
+        {
+          "nasa_id": "iss036e009405",
+          "title": "Earth Observation",
+          "credit": "NASA/JSC",
+          "width": 4256,
+          "height": 2832,
+          "rights": "nasa_public_domain",
+          "bytes": 3818821
+        },
+        {
+          "nasa_id": "iss073e0982696",
+          "title": "A reddish airglow blankets Earth beneath the Milky Way",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 17315231
+        },
+        {
+          "nasa_id": "iss073e0982823",
+          "title": "A bright airglow blankets Earth's horizon as the Milky Way illuminates the night sky",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 17335801
+        },
+        {
+          "nasa_id": "iss074e0784417",
+          "title": "Noctilucent clouds are illuminated by sunlight just after the Sun has set below the horizon",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 10271534
+        },
+        {
+          "nasa_id": "iss072e574663",
+          "title": "Earth Observations",
+          "credit": "Don Pettit",
+          "width": 8256,
+          "height": 5504,
+          "rights": "third_party",
+          "bytes": 18147624
+        },
+        {
+          "nasa_id": "iss066e118171",
+          "title": "Aurora from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 9741232
+        },
+        {
+          "nasa_id": "iss073e0824492",
+          "title": "City lights outline southern Japan from Fukuoka to Tokyo",
+          "credit": "Kimiya Yui",
+          "width": 8256,
+          "height": 5504,
+          "rights": "third_party",
+          "bytes": 16726128
+        },
+        {
+          "nasa_id": "iss074e0043738",
+          "title": "Egypt's Greater Cairo area with a population of over 22 million",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 12672901
+        },
+        {
+          "nasa_id": "iss060e022358",
+          "title": "Earth at night from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 6055428
+        },
+        {
+          "nasa_id": "iss073e0685684",
+          "title": "The city lights of New Delhi, India, underneath a starry night sky",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 12675196
+        }
+      ]
     }
-   ]
-  },
-  {
-   "id": "hubble",
-   "name": "Hubble & Webb",
-   "items": [
-    {
-     "nasa_id": "PIA03606",
-     "title": "Most Detailed Image of the Crab Nebula",
-     "credit": "NASA/ESA/JPL/Arizona State Univ.",
-     "width": 3864,
-     "height": 3864,
-     "rights": "nasa_public_domain",
-     "bytes": 1931304
-    },
-    {
-     "nasa_id": "PIA18164",
-     "title": "Iridescent Glory of Nearby Helix Nebula",
-     "credit": "NASA/STScI",
-     "width": 16000,
-     "height": 16000,
-     "rights": "nasa_public_domain",
-     "bytes": 27727454
-    },
-    {
-     "nasa_id": "PIA14415",
-     "title": "A New View of the Tarantula Nebula",
-     "credit": "X-ray: NASA/CXC/PSU/L.Townsley et al.; Optical: NASA/STScI; Infrared: NASA/JPL/PSU/L.Townsley et al.",
-     "width": 3600,
-     "height": 2880,
-     "rights": "third_party",
-     "bytes": 1779562
-    },
-    {
-     "nasa_id": "PIA03096",
-     "title": "Towering Infernos",
-     "credit": "IRAC Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/ESA/STScI<br />Visible Light Image: NASA/JPL-Caltech/Harvard-Smithsonian CfA/DSS",
-     "width": 3426,
-     "height": 2548,
-     "rights": "third_party",
-     "bytes": 905994
-    },
-    {
-     "nasa_id": "PIA17563",
-     "title": "Crab Nebula, as Seen by Herschel and Hubble",
-     "credit": "ESA/Herschel/PACS/MESS Key Programme Supernova Remnant Team; NASA, ESA and Allison Loll/Jeff Hester Arizona State University",
-     "width": 3864,
-     "height": 3864,
-     "rights": "third_party",
-     "bytes": 1210830
-    },
-    {
-     "nasa_id": "A Galactic Spectacle_4862916839_o",
-     "title": "A Galactic Spectacle",
-     "credit": "NASA Goddard Photo and Video",
-     "width": 3545,
-     "height": 3600,
-     "rights": "third_party",
-     "bytes": 5500704
-    },
-    {
-     "nasa_id": "PIA20468",
-     "title": "Hubble Unveils a Tapestry of Dazzling Diamond-Like Stars",
-     "credit": "NASA/STScI",
-     "width": 3906,
-     "height": 3906,
-     "rights": "nasa_public_domain",
-     "bytes": 1435729
-    },
-    {
-     "nasa_id": "PIA25433",
-     "title": "The Eagle Nebula Observed by WISE",
-     "credit": "NASA/JPL-Caltech",
-     "width": 3400,
-     "height": 3400,
-     "rights": "nasa_public_domain",
-     "bytes": 1009737
-    },
-    {
-     "nasa_id": "PIA10237",
-     "title": "Astronomers Uncover One of the Youngest and Brightest Galaxies in the Early Universe",
-     "credit": "NASA/ESA/JPL-Caltech/STScI",
-     "width": 3813,
-     "height": 3367,
-     "rights": "nasa_public_domain",
-     "bytes": 3236269
-    },
-    {
-     "nasa_id": "potw1903a",
-     "title": "Peering into the past",
-     "credit": "ESA/Hubble & NASA",
-     "width": 3499,
-     "height": 2496,
-     "rights": "third_party",
-     "bytes": 3155492
-    },
-    {
-     "nasa_id": "PIA10392",
-     "title": "NGC 6090 - a Pair of Spiral Galaxies",
-     "credit": "NASA, ESA, the Hubble Heritage Team STScI/AURA-ESA/Hubble Collaboration, A. Evans University of Virginia, Charlottesville/NRAO/Stony Brook University, and G. Ostlin Stockholm University",
-     "width": 3481,
-     "height": 3481,
-     "rights": "third_party",
-     "bytes": 1483733
-    },
-    {
-     "nasa_id": "PIA20054",
-     "title": "Faint Compact Galaxy in the Early Universe",
-     "credit": "NASA/ESA/Pontificia Universidad Cat&oacute;lica de Chile",
-     "width": 4169,
-     "height": 4633,
-     "rights": "third_party",
-     "bytes": 2763272
-    }
-   ]
-  },
-  {
-   "id": "earth",
-   "name": "Earth from space",
-   "items": [
-    {
-     "nasa_id": "iss058e005282",
-     "title": "View of the Earth's limb with an aurora",
-     "credit": "NASA/JSC",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 6262581
-    },
-    {
-     "nasa_id": "iss072e905240",
-     "title": "Egypt's Nile Delta region",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 9422471
-    },
-    {
-     "nasa_id": "iss072e447465",
-     "title": "The well-lit city of Dubai, United Arab Emirates",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 15151160
-    },
-    {
-     "nasa_id": "iss064e029306",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 9588622
-    },
-    {
-     "nasa_id": "iss069e085276",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 4928,
-     "height": 2768,
-     "rights": "nasa_public_domain",
-     "bytes": 6183667
-    },
-    {
-     "nasa_id": "iss071e009150",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 4928,
-     "height": 2768,
-     "rights": "nasa_public_domain",
-     "bytes": 3119639
-    },
-    {
-     "nasa_id": "iss071e082829",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 9197407
-    },
-    {
-     "nasa_id": "iss071e230735",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 11114872
-    },
-    {
-     "nasa_id": "iss071e378611",
-     "title": "Abu Dhabi, the capital of the United Arab Emirates on the Persian Gulf coast",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 11814342
-    },
-    {
-     "nasa_id": "iss071e413856",
-     "title": "Earth from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 12039814
-    },
-    {
-     "nasa_id": "iss071e414110",
-     "title": "The Strait of Gibraltar",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10856539
-    },
-    {
-     "nasa_id": "iss072e068304",
-     "title": "In Ghar, Algeria, in the Sahara Desert",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10777698
-    },
-    {
-     "nasa_id": "iss072e397228",
-     "title": "The Brahmaputra River in eastern India at the foot of the Himalayas",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10129237
-    },
-    {
-     "nasa_id": "iss073e0247372",
-     "title": "Artificial islands built on the Persian Gulf coast of Dubai, United Arab Emirates",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10876750
-    },
-    {
-     "nasa_id": "PIA03851",
-     "title": "Manaus, Brazil",
-     "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
-     "width": 3885,
-     "height": 2852,
-     "rights": "third_party",
-     "bytes": 2898054
-    },
-    {
-     "nasa_id": "41c-39-1973",
-     "title": "Earth observations taken during STS-41C",
-     "credit": "NASA/JSC",
-     "width": 4133,
-     "height": 4133,
-     "rights": "nasa_public_domain",
-     "bytes": 4560401
-    },
-    {
-     "nasa_id": "sts072-709-063",
-     "title": "Sahara Desert, Niger",
-     "credit": "NASA/JSC",
-     "width": 4648,
-     "height": 4648,
-     "rights": "nasa_public_domain",
-     "bytes": 4782474
-    },
-    {
-     "nasa_id": "sts081-711-009",
-     "title": "Earth observations taken during STS-81 mission",
-     "credit": "NASA/JSC",
-     "width": 4000,
-     "height": 4004,
-     "rights": "nasa_public_domain",
-     "bytes": 10375350
-    },
-    {
-     "nasa_id": "PIA03497",
-     "title": "Mississippi River Delta",
-     "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
-     "width": 3594,
-     "height": 3819,
-     "rights": "third_party",
-     "bytes": 3451046
-    },
-    {
-     "nasa_id": "PIA11084",
-     "title": "Rub al Khali, Arabia",
-     "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
-     "width": 3656,
-     "height": 4124,
-     "rights": "third_party",
-     "bytes": 3207422
-    },
-    {
-     "nasa_id": "STS106-704-092",
-     "title": "The Aral Sea, Kazakhstan taken from Atlantis during STS-106",
-     "credit": "NASA/JSC",
-     "width": 4049,
-     "height": 4096,
-     "rights": "nasa_public_domain",
-     "bytes": 3604626
-    },
-    {
-     "nasa_id": "PIA03875",
-     "title": "Yellowstone Park",
-     "credit": "NASA/GSFC/METI/ERSDAC/JAROS, and U.S./Japan ASTER Science Team",
-     "width": 4812,
-     "height": 4642,
-     "rights": "third_party",
-     "bytes": 6527039
-    },
-    {
-     "nasa_id": "iss067e003783",
-     "title": "Earth Observation",
-     "credit": "Communications RF Onboard Networks Utilization Specialist (CRONUS)",
-     "width": 4928,
-     "height": 2768,
-     "rights": "third_party",
-     "bytes": 4194225
-    }
-   ]
-  },
-  {
-   "id": "planets_moons",
-   "name": "Planets & moons",
-   "items": [
-    {
-     "nasa_id": "PIA21780",
-     "title": "Juno's Eighth Close Approach to Jupiter",
-     "credit": "Enhanced Image by Gerald Eichstadt and Sean Doran (CC BY-NC-SA) based on images provided Courtesy of NASA/JPL-Caltech/SwRI/MSSS",
-     "width": 6392,
-     "height": 5000,
-     "rights": "third_party",
-     "bytes": 2113153
-    },
-    {
-     "nasa_id": "PIA16827",
-     "title": "Repeated Flybys Yield a Pole-to-Pole View of Europa",
-     "credit": "NASA/JPL-Caltech/University of Arizona",
-     "width": 4200,
-     "height": 5814,
-     "rights": "nasa_public_domain",
-     "bytes": 2896938
-    },
-    {
-     "nasa_id": "PIA00317",
-     "title": "Global Color Mosaic of Triton",
-     "credit": "NASA/JPL/USGS",
-     "width": 4500,
-     "height": 3500,
-     "rights": "nasa_public_domain",
-     "bytes": 2064950
-    },
-    {
-     "nasa_id": "PIA07746",
-     "title": "Dione in Full View",
-     "credit": "NASA/JPL/Space Science Institute",
-     "width": 3875,
-     "height": 3875,
-     "rights": "nasa_public_domain",
-     "bytes": 1548745
-    }
-   ]
-  },
-  {
-   "id": "mars",
-   "name": "Mars",
-   "items": [
-    {
-     "nasa_id": "PIA13794",
-     "title": "Color Panorama of Santa Maria Crater for Opportunity Anniversary",
-     "credit": "NASA/JPL-Caltech/Cornell/ASU",
-     "width": 14745,
-     "height": 4000,
-     "rights": "nasa_public_domain",
-     "bytes": 4201131
-    },
-    {
-     "nasa_id": "PIA25406",
-     "title": "Perseverance's Panorama of Potential Mars Sample Return Landing Site",
-     "credit": "NASA/JPL-Caltech",
-     "width": 16287,
-     "height": 4459,
-     "rights": "nasa_public_domain",
-     "bytes": 5310873
-    },
-    {
-     "nasa_id": "PIA10213",
-     "title": "D-Star Panorama by Opportunity",
-     "credit": "NASA/JPL-Caltech/Cornell University",
-     "width": 7581,
-     "height": 3151,
-     "rights": "nasa_public_domain",
-     "bytes": 2238733
-    },
-    {
-     "nasa_id": "PIA24622",
-     "title": "Curiosity Spots Clouds Over Mont Mercou",
-     "credit": "NASA/JPL-Caltech/MSSS",
-     "width": 7000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 1303520
-    },
-    {
-     "nasa_id": "PIA18608",
-     "title": "Curiosity Mars Rover Approach to Pahrump Hills",
-     "credit": "NASA/JPL-Caltech/MSSS",
-     "width": 6886,
-     "height": 2279,
-     "rights": "nasa_public_domain",
-     "bytes": 2460753
-    },
-    {
-     "nasa_id": "PIA23624",
-     "title": "Curiosity at the Hutton Drill Site",
-     "credit": "NASA/JPL-Caltech/MSSS",
-     "width": 18030,
-     "height": 11428,
-     "rights": "nasa_public_domain",
-     "bytes": 14930020
-    },
-    {
-     "nasa_id": "PIA00422",
-     "title": "Valles Marineris",
-     "credit": "NASA/JPL/USGS",
-     "width": 9002,
-     "height": 3196,
-     "rights": "nasa_public_domain",
-     "bytes": 3637536
-    },
-    {
-     "nasa_id": "PIA10007",
-     "title": "Duck Bay, Victoria Crater",
-     "credit": "NASA/JPL",
-     "width": 15049,
-     "height": 2217,
-     "rights": "nasa_public_domain",
-     "bytes": 2923985
-    },
-    {
-     "nasa_id": "PIA08813",
-     "title": "Victoria Crater at Meridiani Planum",
-     "credit": "NASA/JPL-Caltech/University of Arizona/Cornell/Ohio State University",
-     "width": 4045,
-     "height": 5085,
-     "rights": "nasa_public_domain",
-     "bytes": 3179547
-    },
-    {
-     "nasa_id": "PIA21782",
-     "title": "Mars and the Amazing Technicolor Ejecta Blanket",
-     "credit": "NASA/JPL-Caltech/Univ. of Arizona",
-     "width": 4500,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 17755875
-    },
-    {
-     "nasa_id": "PIA04293",
-     "title": "Eberswalde Delta in High Resolution",
-     "credit": "NASA/JPL/MSSS",
-     "width": 4405,
-     "height": 4976,
-     "rights": "nasa_public_domain",
-     "bytes": 4645861
-    },
-    {
-     "nasa_id": "PIA11433",
-     "title": "Three Craters",
-     "credit": "NASA/JPL-Caltech/UTA/UA/MSSS/ESA/DLR/JPL Solar System Visualization Project",
-     "width": 3400,
-     "height": 4400,
-     "rights": "nasa_public_domain",
-     "bytes": 1521028
-    },
-    {
-     "nasa_id": "PIA25212",
-     "title": "Jezero Crater's Delta Is Getting Closer",
-     "credit": "NASA/JPL-Caltech/ASU/MSSS",
-     "width": 27174,
-     "height": 4189,
-     "rights": "nasa_public_domain",
-     "bytes": 14780962
-    },
-    {
-     "nasa_id": "PIA00169",
-     "title": "Mc-9 Tharsis Region",
-     "credit": "NASA/JPL/USGS",
-     "width": 7170,
-     "height": 4991,
-     "rights": "nasa_public_domain",
-     "bytes": 3174703
-    }
-   ]
-  },
-  {
-   "id": "moon",
-   "name": "The Moon",
-   "items": [
-    {
-     "nasa_id": "iss072e618284",
-     "title": "The full Moon above Earth's horizon",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 4659306
-    },
-    {
-     "nasa_id": "iss064e027820",
-     "title": "iss064e027820",
-     "credit": "NASA/JSC",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 1344358
-    },
-    {
-     "nasa_id": "iss073e0118626",
-     "title": "The waning crescent Moon above Earth's horizon",
-     "credit": "NASA/JSC",
-     "width": 4928,
-     "height": 2768,
-     "rights": "nasa_public_domain",
-     "bytes": 2021794
-    },
-    {
-     "nasa_id": "iss040e005986",
-     "title": "Moon and Earths horizon",
-     "credit": "Steve Swanson",
-     "width": 4256,
-     "height": 2832,
-     "rights": "third_party",
-     "bytes": 1215040
-    },
-    {
-     "nasa_id": "art002e009286",
-     "title": "Peeking at the Earth",
-     "credit": "NASA",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 1516709
-    },
-    {
-     "nasa_id": "art002e009287",
-     "title": "A New View of the Moon",
-     "credit": "NASA",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 1180534
-    },
-    {
-     "nasa_id": "GRC-2025-C-01602",
-     "title": "Blood Moon and Lunar Eclipse",
-     "credit": "NASA/Sara Lowthian-Hanna",
-     "width": 5715,
-     "height": 3810,
-     "rights": "nasa_public_domain",
-     "bytes": 3504885
-    },
-    {
-     "nasa_id": "GRC-2025-C-01605",
-     "title": "Total Lunar Eclipse & Blood Moon 2025",
-     "credit": "NASA/GRC/Jordan Cochran",
-     "width": 18000,
-     "height": 9205,
-     "rights": "nasa_public_domain",
-     "bytes": 17532266
-    },
-    {
-     "nasa_id": "GRC-2025-C-01610",
-     "title": "Total Lunar Eclipse & Blood Moon 2025",
-     "credit": "NASA/Jordan Cochran",
-     "width": 6000,
-     "height": 3994,
-     "rights": "nasa_public_domain",
-     "bytes": 1489050
-    },
-    {
-     "nasa_id": "as11-44-6553",
-     "title": "Apollo 11 Mission image - View of moon limb,with Earth on the horizon,Mare Smythii Region",
-     "credit": "NASA/JSC",
-     "width": 4136,
-     "height": 4136,
-     "rights": "nasa_public_domain",
-     "bytes": 1004493
-    },
-    {
-     "nasa_id": "as08-13-2329",
-     "title": "Apollo 8 Mission image, Moon with Earth over horizon and T/O 28",
-     "credit": "NASA/JSC",
-     "width": 5262,
-     "height": 5122,
-     "rights": "nasa_public_domain",
-     "bytes": 1473536
-    },
-    {
-     "nasa_id": "sts070-701-070",
-     "title": "Moon set over earth limb",
-     "credit": "NASA/JSC",
-     "width": 4118,
-     "height": 4118,
-     "rights": "nasa_public_domain",
-     "bytes": 1262491
-    },
-    {
-     "nasa_id": "NHQ201712030001",
-     "title": "Supermoon",
-     "credit": "NASA/Bill Ingalls",
-     "width": 7077,
-     "height": 3501,
-     "rights": "nasa_public_domain",
-     "bytes": 9074155
-    },
-    {
-     "nasa_id": "NHQ202012290002",
-     "title": "Full Moon",
-     "credit": "NASA/Bill Ingalls",
-     "width": 3712,
-     "height": 4496,
-     "rights": "nasa_public_domain",
-     "bytes": 13133488
-    },
-    {
-     "nasa_id": "art002e020686",
-     "title": "Orientale Basin at the Edge of Light",
-     "credit": "NASA",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 1897226
-    },
-    {
-     "nasa_id": "art002e012702",
-     "title": "Poynting and Keeler Craters on the Lunar Far Side",
-     "credit": "NASA",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 1202878
-    },
-    {
-     "nasa_id": "PIA18033",
-     "title": "Earth",
-     "credit": "NASA",
-     "width": 8000,
-     "height": 8000,
-     "rights": "nasa_public_domain",
-     "bytes": 7246556
-    },
-    {
-     "nasa_id": "MAF_20260303_LunarEclipse-comp",
-     "title": "Total Lunar Eclipse 2026 – New Orleans",
-     "credit": "Eric Bordelon",
-     "width": 4940,
-     "height": 4964,
-     "rights": "third_party",
-     "bytes": 11911286
-    }
-   ]
-  },
-  {
-   "id": "sun",
-   "name": "The Sun",
-   "items": [
-    {
-     "nasa_id": "GRC-2024-C-02612",
-     "title": "2024 Total Solar Eclipse",
-     "credit": "NASA/GRC/Jordan Salkin",
-     "width": 6000,
-     "height": 4000,
-     "rights": "nasa_public_domain",
-     "bytes": 3487245
-    },
-    {
-     "nasa_id": "GRC-2024-C-02634",
-     "title": "2024 Total Solar Eclipse",
-     "credit": "NASA/GRC/Jordan Salkin",
-     "width": 6000,
-     "height": 4004,
-     "rights": "nasa_public_domain",
-     "bytes": 3594901
-    },
-    {
-     "nasa_id": "art002e016318",
-     "title": "Orion and the Eclipse",
-     "credit": "NASA",
-     "width": 4000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 723454
-    },
-    {
-     "nasa_id": "art002e016324",
-     "title": "Solar Eclipse During Artemis II",
-     "credit": "NASA",
-     "width": 4000,
-     "height": 3000,
-     "rights": "nasa_public_domain",
-     "bytes": 657266
-    },
-    {
-     "nasa_id": "NHQ202106250002",
-     "title": "ISS Solar Transit",
-     "credit": "NASA/Joel Kowsky",
-     "width": 3484,
-     "height": 3484,
-     "rights": "nasa_public_domain",
-     "bytes": 13045049
-    },
-    {
-     "nasa_id": "NHQ202106100006",
-     "title": "Partial Solar Eclipse",
-     "credit": "NASA/Aubrey Gemignani",
-     "width": 5061,
-     "height": 3214,
-     "rights": "nasa_public_domain",
-     "bytes": 4912972
-    }
-   ]
-  },
-  {
-   "id": "aurora_night",
-   "name": "Auroras & Earth at night",
-   "items": [
-    {
-     "nasa_id": "iss066e146457",
-     "title": "Aurora from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 4928,
-     "height": 2768,
-     "rights": "nasa_public_domain",
-     "bytes": 5754273
-    },
-    {
-     "nasa_id": "iss072e159172",
-     "title": "The aurora borealis blankets the Earth",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10439603
-    },
-    {
-     "nasa_id": "54054828189_08b2de91bc_o",
-     "title": "Star trails glitter above Earth's atmosphere",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10974453
-    },
-    {
-     "nasa_id": "iss044e045215",
-     "title": "Milky Way time lapse",
-     "credit": "Kjell Lindgren",
-     "width": 4928,
-     "height": 3280,
-     "rights": "third_party",
-     "bytes": 7845901
-    },
-    {
-     "nasa_id": "iss036e025984",
-     "title": "Earth Observation",
-     "credit": "NASA/JSC",
-     "width": 4256,
-     "height": 2832,
-     "rights": "nasa_public_domain",
-     "bytes": 2464630
-    },
-    {
-     "nasa_id": "iss036e009405",
-     "title": "Earth Observation",
-     "credit": "NASA/JSC",
-     "width": 4256,
-     "height": 2832,
-     "rights": "nasa_public_domain",
-     "bytes": 3818821
-    },
-    {
-     "nasa_id": "iss073e0982696",
-     "title": "A reddish airglow blankets Earth beneath the Milky Way",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 17315231
-    },
-    {
-     "nasa_id": "iss073e0982823",
-     "title": "A bright airglow blankets Earth's horizon as the Milky Way illuminates the night sky",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 17335801
-    },
-    {
-     "nasa_id": "iss074e0784417",
-     "title": "Noctilucent clouds are illuminated by sunlight just after the Sun has set below the horizon",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 10271534
-    },
-    {
-     "nasa_id": "iss072e574663",
-     "title": "Earth Observations",
-     "credit": "Don Pettit",
-     "width": 8256,
-     "height": 5504,
-     "rights": "third_party",
-     "bytes": 18147624
-    },
-    {
-     "nasa_id": "iss066e118171",
-     "title": "Aurora from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 9741232
-    },
-    {
-     "nasa_id": "iss073e0824492",
-     "title": "City lights outline southern Japan from Fukuoka to Tokyo",
-     "credit": "Kimiya Yui",
-     "width": 8256,
-     "height": 5504,
-     "rights": "third_party",
-     "bytes": 16726128
-    },
-    {
-     "nasa_id": "iss074e0043738",
-     "title": "Egypt's Greater Cairo area with a population of over 22 million",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 12672901
-    },
-    {
-     "nasa_id": "iss060e022358",
-     "title": "Earth at night from the International Space Station",
-     "credit": "NASA/JSC",
-     "width": 5568,
-     "height": 3712,
-     "rights": "nasa_public_domain",
-     "bytes": 6055428
-    },
-    {
-     "nasa_id": "iss073e0685684",
-     "title": "The city lights of New Delhi, India, underneath a starry night sky",
-     "credit": "NASA/JSC",
-     "width": 8256,
-     "height": 5504,
-     "rights": "nasa_public_domain",
-     "bytes": 12675196
-    }
-   ]
-  }
- ]
+  ]
 }

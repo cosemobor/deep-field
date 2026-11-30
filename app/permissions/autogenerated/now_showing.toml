@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-now-showing"
+description = "Enables the now_showing command without any pre-configured scope."
+commands.allow = ["now_showing"]
+
+[[permission]]
+identifier = "deny-now-showing"
+description = "Denies the now_showing command without any pre-configured scope."
+commands.deny = ["now_showing"]

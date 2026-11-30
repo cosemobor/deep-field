@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deep Field</title>
 <style>
+  #detail { display: grid; gap: 10px; }
+  #detail[hidden] { display: none; }
   :root {
     color-scheme: light dark;
     --bg: #f2f2f4;
@@ -323,7 +325,7 @@
 
   <aside id="side" aria-label="Selected image">
     <div class="placeholder" id="placeholder">This desktop isn't showing a NASA image yet. Choose one from the collection to preview and set it.</div>
-    <div id="detail" hidden style="display: grid; gap: 10px">
+    <div id="detail" hidden>
       <div class="panelhead"><span id="pMode">On this desktop</span><button class="link" id="pBack" hidden>Show what's on this desktop</button></div>
       <div class="frame" id="pFrame">
         <img id="pImg" alt="">

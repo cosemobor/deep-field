@@ -24,8 +24,34 @@ pub const SCHEMA: u32 = 1;
 /// Where the app fetches the live catalogue.
 pub const CATALOGUE_URL: &str =
     "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json";
+/// Its signature (made with the project's updater key by `just sign-catalogue`).
+pub const SIGNATURE_URL: &str =
+    "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json.sig";
 /// Copy built into the binary, used when the network and cache are unavailable.
 pub const EMBEDDED: &str = include_str!("../../../catalogue/catalogue.json");
+
+/// The project's public signing key (the same one the updater trusts, see
+/// `app/tauri.conf.json`), base64-encoded minisign.
+const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExRjBENENGNkNBQThDMjMKUldRampLcHN6OVR3b2Jwdmo4T2JrcTJnazJuYUYwZDg5VmlUTXpxVFBCVUQrek5qM05YT09jeUgK";
+
+/// Check a fetched catalogue against its signature. A catalogue that fails is
+/// never used or cached.
+pub fn verify_signature(text: &str, signature_b64: &str) -> Result<(), SourceError> {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let decode = |s: &str| -> Result<String, SourceError> {
+        let bytes = b64
+            .decode(s.trim())
+            .map_err(|e| SourceError::Parse(format!("signature encoding: {e}")))?;
+        String::from_utf8(bytes).map_err(|e| SourceError::Parse(e.to_string()))
+    };
+    let key = minisign_verify::PublicKey::decode(&decode(PUBLIC_KEY)?)
+        .map_err(|e| SourceError::Parse(format!("public key: {e}")))?;
+    let sig = minisign_verify::Signature::decode(&decode(signature_b64)?)
+        .map_err(|e| SourceError::Parse(format!("signature: {e}")))?;
+    key.verify(text.as_bytes(), &sig, false)
+        .map_err(|e| SourceError::Rejected(format!("catalogue signature does not match: {e}")))
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Catalogue {
@@ -149,6 +175,27 @@ impl SplitMix64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn committed_catalogue_is_signed() {
+        // Fails after editing catalogue.json until `just sign-catalogue` is run.
+        let sig = include_str!("../../../catalogue/catalogue.json.sig");
+        super::verify_signature(super::EMBEDDED, sig).unwrap();
+    }
+
+    #[test]
+    fn tampered_catalogue_is_rejected() {
+        let sig = include_str!("../../../catalogue/catalogue.json.sig");
+        let tampered = super::EMBEDDED.replacen("PIA", "PIB", 1);
+        assert!(super::verify_signature(&tampered, sig).is_err());
+        assert!(super::verify_signature(super::EMBEDDED, "not base64!").is_err());
+    }
+
+    #[test]
+    fn public_key_matches_the_updater() {
+        let conf = include_str!("../../../app/tauri.conf.json");
+        assert!(conf.contains(super::PUBLIC_KEY));
+    }
+
     use super::*;
     use std::collections::HashSet;
 

@@ -799,7 +799,7 @@ def main() -> None:
         proposed = json.loads((HERE / "proposed.json").read_text())
         accepted = set(json.loads(args.merge.read_text())["accept"])
         current.write_text(json.dumps(build(proposed, accepted, version), indent=1) + "\n")
-        print(f"wrote catalogue.json v{version}", file=sys.stderr)
+        print(f"wrote catalogue.json v{version}; now run: just sign-catalogue", file=sys.stderr)
         return
 
     proposed = propose(args.delay)
@@ -808,7 +808,7 @@ def main() -> None:
     print("wrote proposed.json and review.html", file=sys.stderr)
     if args.accept_all:
         current.write_text(json.dumps(build(proposed, None, version), indent=1) + "\n")
-        print(f"wrote catalogue.json v{version} (unreviewed)", file=sys.stderr)
+        print(f"wrote catalogue.json v{version} (unreviewed); now run: just sign-catalogue", file=sys.stderr)
 
 
 if __name__ == "__main__":

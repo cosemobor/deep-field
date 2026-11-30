@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
-use sources::catalogue::{CATALOGUE_URL, Catalogue};
+use sources::catalogue::{CATALOGUE_URL, Catalogue, SIGNATURE_URL};
 use sources::{
     Candidate, Credit, Http, SourceError, SourceKind, apod, image_library, iotd, validate,
 };
@@ -96,18 +96,25 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
         return cached_catalogue(store);
     }
     let _ = std::fs::write(&marker, b"");
-    match http
-        .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
-        .await
-        .ok()
-        .and_then(|t| Catalogue::parse(&t).ok().map(|c| (t, c)))
-    {
+    match fetch_signed_catalogue(http).await {
         Some((text, cat)) => {
             let _ = store::write_atomic(&path, text.as_bytes());
             cat
         }
         None => cached_catalogue(store),
     }
+}
+
+/// Fetch the live catalogue and its signature; only a signed, valid one counts.
+async fn fetch_signed_catalogue(http: &Http) -> Option<(String, Catalogue)> {
+    let text = http.get_text(&Url::parse(CATALOGUE_URL).ok()?).await.ok()?;
+    let sig = http.get_text(&Url::parse(SIGNATURE_URL).ok()?).await.ok()?;
+    if let Err(e) = sources::catalogue::verify_signature(&text, &sig) {
+        tracing::warn!("ignoring the downloaded catalogue: {e}");
+        return None;
+    }
+    let cat = Catalogue::parse(&text).ok()?;
+    Some((text, cat))
 }
 
 /// The cached or built-in catalogue, without touching the network.
@@ -123,6 +130,8 @@ pub fn cached_catalogue(store: &Store) -> Catalogue {
 
 /// Download (or reuse) a candidate's original and check it is a usable image.
 pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready> {
+    // Every image URL is checked here, including ones read back from disk.
+    validate::check_url(&c.image_url)?;
     let path = store.original_path(&c.id, c.image_url.path());
     let _ = store.save_image_url(&c.id, c.image_url.as_str());
     if !path.exists() {

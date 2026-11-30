@@ -9,7 +9,7 @@
     "windows": [],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https://images-assets.nasa.gov thumb: http://thumb.localhost; style-src 'self' 'unsafe-inline'"
+      "csp": "default-src 'self'; img-src 'self' data: https://images-assets.nasa.gov thumb: http://thumb.localhost; style-src 'self'"
     }
   },
   "bundle": {
@@ -38,7 +38,8 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExRjBENENGNkNBQThDMjMKUldRampLcHN6OVR3b2Jwdmo4T2JrcTJnazJuYUYwZDg5VmlUTXpxVFBCVUQrek5qM05YT09jeUgK",
       "endpoints": [
         "https://github.com/cosemobor/deep-field/releases/latest/download/latest.json"
-      ]
+      ],
+      "requireSignedVersion": true
     }
   }
 }

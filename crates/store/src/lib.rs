@@ -433,7 +433,9 @@ fn read_dir(dir: &Path) -> Result<Vec<(PathBuf, u64)>, StoreError> {
         .collect())
 }
 
-/// Make an id safe as a file name.
+/// Make an id safe as a file name. When the id had to be changed (characters
+/// replaced, dots trimmed or the length cut), a short hash of the original is
+/// added so two different ids never share a file.
 pub fn safe_name(id: &str) -> String {
     let s: String = id
         .chars()
@@ -445,7 +447,13 @@ pub fn safe_name(id: &str) -> String {
             }
         })
         .collect();
-    s.trim_matches('.').chars().take(120).collect()
+    let base: String = s.trim_matches('.').chars().take(100).collect();
+    if base == id {
+        return base;
+    }
+    let digest = sha2::Sha256::digest(id.as_bytes());
+    let tag: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
+    format!("{base}-{tag}")
 }
 
 /// Write via a temp file in the same directory, then rename.
@@ -571,7 +579,16 @@ mod tests {
 
     #[test]
     fn safe_names() {
-        assert_eq!(safe_name("iotd:a/b"), "iotd_a_b");
-        assert_eq!(safe_name("../etc"), "_etc");
+        assert_eq!(safe_name("PIA12345"), "PIA12345");
+        assert!(safe_name("iotd:a/b").starts_with("iotd_a_b-"));
+        assert!(safe_name("../etc").starts_with("_etc-"));
+        assert!(!safe_name("../etc").contains('/'));
+        // Ids that used to collide no longer do.
+        assert_ne!(safe_name("a/b"), safe_name("a_b"));
+        assert_ne!(safe_name("a/b"), safe_name("a:b"));
+        let long_a = format!("{}a", "x".repeat(150));
+        let long_b = format!("{}b", "x".repeat(150));
+        assert_ne!(safe_name(&long_a), safe_name(&long_b));
+        assert!(safe_name(&long_a).len() <= 109);
     }
 }

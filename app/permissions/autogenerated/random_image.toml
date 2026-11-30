@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-random-image"
+description = "Enables the random_image command without any pre-configured scope."
+commands.allow = ["random_image"]
+
+[[permission]]
+identifier = "deny-random-image"
+description = "Denies the random_image command without any pre-configured scope."
+commands.deny = ["random_image"]

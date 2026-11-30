@@ -435,6 +435,10 @@ async fn lookup_dims(http: &Http, id: &str) -> Option<(u32, u32)> {
     let mut u = Url::parse(API).ok()?;
     u.path_segments_mut().ok()?.push("metadata").push(id);
     let pointer = image_library::parse_metadata_pointer(&http.get_text(&u).await.ok()?).ok()?;
+    // The second hop must stay on NASA's servers.
+    if !sources::validate::is_nasa_url(&pointer) {
+        return None;
+    }
     image_library::dims_from_metadata(&http.get_text(&pointer).await.ok()?)
 }
 

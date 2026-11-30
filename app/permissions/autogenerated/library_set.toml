@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-set"
+description = "Enables the library_set command without any pre-configured scope."
+commands.allow = ["library_set"]
+
+[[permission]]
+identifier = "deny-library-set"
+description = "Denies the library_set command without any pre-configured scope."
+commands.deny = ["library_set"]

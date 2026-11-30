@@ -15,6 +15,27 @@ pub const MIN_LONG_SIDE: u32 = 1000;
 /// Refuse downloads above this size (the largest Image of the Day seen was 208 MB).
 pub const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
 
+/// Largest text body (JSON, RSS) accepted; real responses are well under 2 MB.
+pub const MAX_TEXT_BYTES: usize = 16 * 1024 * 1024;
+
+/// Hosts the app fetches from: NASA, plus GitHub for the image list.
+/// Redirects anywhere else are refused.
+pub fn is_trusted_host(url: &Url) -> bool {
+    is_nasa_url(url)
+        || (url.scheme() == "https" && url.host_str() == Some("raw.githubusercontent.com"))
+}
+
+/// `nasa.gov` or any subdomain of it.
+fn is_nasa_host_name(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    host == "nasa.gov" || host.ends_with(".nasa.gov")
+}
+
+/// An https URL on a NASA host (image files and NASA pages).
+pub fn is_nasa_url(url: &Url) -> bool {
+    url.scheme() == "https" && url.host_str().is_some_and(is_nasa_host_name)
+}
+
 pub fn check_url(url: &Url) -> Result<(), SourceError> {
     let s = url.as_str().to_ascii_lowercase();
     if let Some(bad) = URL_DENYLIST.iter().find(|d| s.contains(*d)) {
@@ -24,6 +45,9 @@ pub fn check_url(url: &Url) -> Result<(), SourceError> {
     }
     if url.scheme() != "https" {
         return Err(SourceError::Rejected(format!("not https: {url}")));
+    }
+    if !is_nasa_url(url) {
+        return Err(SourceError::Rejected(format!("not a NASA host: {url}")));
     }
     Ok(())
 }
@@ -87,5 +111,20 @@ mod tests {
         assert!(check_announced_size(Some(2 * MAX_DOWNLOAD_BYTES)).is_err());
         assert!(check_announced_size(Some(208 * 1_048_576)).is_ok());
         assert!(check_url(&Url::parse("http://a.b/c.jpg").unwrap()).is_err());
+    }
+
+    #[test]
+    fn only_nasa_and_github_hosts_are_trusted() {
+        let ok = |s: &str| is_trusted_host(&Url::parse(s).unwrap());
+        assert!(ok("https://images-assets.nasa.gov/image/a/a~orig.jpg"));
+        assert!(ok("https://nasa.gov/x"));
+        assert!(ok(
+            "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json"
+        ));
+        assert!(!ok("http://images-assets.nasa.gov/x.jpg"));
+        assert!(!ok("https://evilnasa.gov/x.jpg"));
+        assert!(!ok("https://nasa.gov.example.com/x.jpg"));
+        assert!(!ok("https://127.0.0.1/x.jpg"));
+        assert!(check_url(&Url::parse("https://example.com/photo.jpg").unwrap()).is_err());
     }
 }

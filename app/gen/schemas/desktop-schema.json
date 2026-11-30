@@ -345,6 +345,246 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the check_updates command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-check-updates",
+          "markdownDescription": "Enables the check_updates command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the clear_downloads command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-clear-downloads",
+          "markdownDescription": "Enables the clear_downloads command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-view",
+          "markdownDescription": "Enables the get_view command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-update",
+          "markdownDescription": "Enables the install_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_categories command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-categories",
+          "markdownDescription": "Enables the library_categories command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_collection command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-collection",
+          "markdownDescription": "Enables the library_collection command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_dims command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-dims",
+          "markdownDescription": "Enables the library_dims command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_focus command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-focus",
+          "markdownDescription": "Enables the library_focus command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_missions command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-missions",
+          "markdownDescription": "Enables the library_missions command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_screens command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-screens",
+          "markdownDescription": "Enables the library_screens command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-search",
+          "markdownDescription": "Enables the library_search command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the library_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-library-set",
+          "markdownDescription": "Enables the library_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the next_image command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-next-image",
+          "markdownDescription": "Enables the next_image command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the now_showing command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-now-showing",
+          "markdownDescription": "Enables the now_showing command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_link command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-link",
+          "markdownDescription": "Enables the open_link command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the quit_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-quit-app",
+          "markdownDescription": "Enables the quit_app command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the random_image command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-random-image",
+          "markdownDescription": "Enables the random_image command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-settings",
+          "markdownDescription": "Enables the save_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-login",
+          "markdownDescription": "Enables the set_login command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the show_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-show-view",
+          "markdownDescription": "Enables the show_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the check_updates command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-check-updates",
+          "markdownDescription": "Denies the check_updates command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the clear_downloads command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-clear-downloads",
+          "markdownDescription": "Denies the clear_downloads command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-view",
+          "markdownDescription": "Denies the get_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-update",
+          "markdownDescription": "Denies the install_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_categories command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-categories",
+          "markdownDescription": "Denies the library_categories command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_collection command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-collection",
+          "markdownDescription": "Denies the library_collection command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_dims command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-dims",
+          "markdownDescription": "Denies the library_dims command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_focus command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-focus",
+          "markdownDescription": "Denies the library_focus command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_missions command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-missions",
+          "markdownDescription": "Denies the library_missions command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_screens command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-screens",
+          "markdownDescription": "Denies the library_screens command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-search",
+          "markdownDescription": "Denies the library_search command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the library_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-library-set",
+          "markdownDescription": "Denies the library_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the next_image command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-next-image",
+          "markdownDescription": "Denies the next_image command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the now_showing command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-now-showing",
+          "markdownDescription": "Denies the now_showing command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_link command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-link",
+          "markdownDescription": "Denies the open_link command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the quit_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-quit-app",
+          "markdownDescription": "Denies the quit_app command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the random_image command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-random-image",
+          "markdownDescription": "Denies the random_image command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-settings",
+          "markdownDescription": "Denies the save_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_login command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-login",
+          "markdownDescription": "Denies the set_login command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the show_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-show-view",
+          "markdownDescription": "Denies the show_view command without any pre-configured scope."
+        },
+        {
           "description": "This permission set configures if your\napplication can enable or disable auto\nstarting the application on boot.\n\n#### Granted Permissions\n\nIt allows all to check, enable and\ndisable the automatic start on boot.\n\n\n#### This default permission set includes:\n\n- `allow-enable`\n- `allow-disable`\n- `allow-is-enabled`",
           "type": "string",
           "const": "autostart:default",

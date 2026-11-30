@@ -6,8 +6,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
 chrono.workspace = true
 futures-util.workspace = true
+minisign-verify.workspace = true
 reqwest.workspace = true
 roxmltree.workspace = true
 serde.workspace = true

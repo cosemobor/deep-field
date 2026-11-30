@@ -76,7 +76,9 @@ just run today # the command-line version: set today's wallpaper
 cargo run -p app   # the menu-bar app (debug)
 ```
 
-Releases use `just release-build` and then `just release-draft "notes"`. Updates are signed with the project's own updater key, which is separate from Apple signing.
+Releases use `just release-build` and then `just release-draft "notes"`. Updates are signed with the project's own updater key, which is separate from Apple signing. Each update's signature also covers its version number, so an older build can't be passed off as a newer one.
+
+The image list (`catalogue/catalogue.json`) is signed with the same key. After editing it, run `just sign-catalogue`; the app ignores a downloaded list whose signature doesn't match, and `just test` fails until it is signed.
 
 ## Credits
 

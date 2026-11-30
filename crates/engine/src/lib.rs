@@ -330,6 +330,12 @@ impl Engine {
             }
         };
 
+        // An image picked by hand fills the screen from the part the user
+        // chose, even if that means enlarging it (Auto would letterbox it).
+        let picked = match st.manual.as_ref().map(|m| &m.manual) {
+            Some(Manual::Image { id, .. }) => Some(id.as_str()),
+            _ => None,
+        };
         let shown = self.apply(
             setter,
             &layout,
@@ -337,6 +343,7 @@ impl Engine {
             &chosen,
             opts.dry_run,
             slot_id.clone(),
+            picked,
         )?;
         if opts.dry_run {
             return Ok(Outcome::Applied(shown));
@@ -600,6 +607,7 @@ impl Engine {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn apply(
         &self,
         setter: &dyn WallpaperSetter,
@@ -608,6 +616,7 @@ impl Engine {
         chosen: &[(Job, Ready)],
         dry_run: bool,
         slot: Option<String>,
+        picked: Option<&str>,
     ) -> Result<Vec<Shown>> {
         let mut shown = Vec::new();
         let mut sets: Vec<(AppliedRender, Scaling)> = Vec::new();
@@ -640,8 +649,12 @@ impl Engine {
                     .focus(&ready.id)
                     .filter(|f| (f.0 - 0.5).abs() > 0.01 || (f.1 - 0.5).abs() > 0.01);
                 let mut decoded = None;
+                let fit_mode = match settings.fit {
+                    FitMode::Auto if picked == Some(ready.id.as_str()) => FitMode::Fill,
+                    other => other,
+                };
                 for m in &job.monitors {
-                    let d = imaging::choose_fit(ready.dims, m.px_size, settings.fit);
+                    let d = imaging::choose_fit(ready.dims, m.px_size, fit_mode);
                     let scaling = match d.fit {
                         Fit::Fill => Scaling::Fill,
                         Fit::FitBlur => Scaling::Fit,

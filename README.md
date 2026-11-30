@@ -83,3 +83,7 @@ Releases use `just release-build` and then `just release-draft "notes"`. Updates
 Images are from the [NASA Image and Video Library](https://images.nasa.gov/) and NASA's Image of the Day. NASA imagery is generally not subject to copyright in the United States, but some images credit other organisations. Each image's credit is shown in the menu and on its NASA page. See [NASA's media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
 
 This project is not affiliated with or endorsed by NASA, and does not use the NASA insignia.
+
+## Licence
+
+The code is under the [MIT License](LICENSE). It covers the code only, not the images: those follow NASA's media usage guidelines and each image's credit.

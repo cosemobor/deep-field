@@ -619,6 +619,7 @@ impl Engine {
         picked: Option<&str>,
     ) -> Result<Vec<Shown>> {
         let mut shown = Vec::new();
+        let exact = setter.exact_renders();
         let mut sets: Vec<(AppliedRender, Scaling)> = Vec::new();
         let mut rounds: Vec<HistoryEntry> = Vec::new();
         let now = Utc::now();
@@ -643,7 +644,8 @@ impl Engine {
                 }
             } else {
                 // A chosen focus other than the centre needs a cropped copy
-                // per screen (macOS's own Fill always centres).
+                // per screen (macOS's own Fill always centres); on Windows
+                // every screen gets a rendered copy (see below).
                 let focus = self
                     .store
                     .focus(&ready.id)
@@ -665,35 +667,44 @@ impl Engine {
                     }
                     s.screens
                         .push((m.id.clone(), m.px_size, format!("{scaling:?}")));
-                    let path = match focus {
+                    let (path, set_as) = match focus {
                         Some(f) if scaling == Scaling::Fill && !dry_run => {
-                            if decoded.is_none() {
-                                let src = imaging::Dimensions {
-                                    width: ready.dims.0,
-                                    height: ready.dims.1,
-                                };
-                                let need =
-                                    imaging::decode_long_side_for(src, &targets(job, layout));
-                                decoded = Some(imaging::decode_scaled(&ready.path, need)?);
-                            }
-                            let img = decoded.as_ref().expect("decoded above");
+                            let img = decode_once(&mut decoded, ready, job, layout)?;
                             let crop = imaging::geometry::fill_crop_focus(
                                 (f64::from(img.width()), f64::from(img.height())),
                                 (f64::from(m.px_size.0), f64::from(m.px_size.1)),
                                 f,
                             );
                             let out = imaging::resize_region(img, crop, m.px_size)?;
-                            self.store
-                                .save_render(&m.id, m.px_size, &imaging::encode_png(&out)?)?
+                            let p = self.store.save_render(
+                                &m.id,
+                                m.px_size,
+                                &imaging::encode_png(&out)?,
+                            )?;
+                            (p, Scaling::Fill)
                         }
-                        _ => ready.path.clone(),
+                        // Windows: the fit is one setting for every monitor
+                        // and JPEGs get recompressed, so each screen gets
+                        // its own exact-size PNG with the fit applied, shown
+                        // 1:1 with Fill (centred, like macOS's own Fill).
+                        _ if exact && !dry_run => {
+                            let img = decode_once(&mut decoded, ready, job, layout)?;
+                            let out = imaging::render(img, m.px_size, d.fit, 0.5, seed(&ready.id))?;
+                            let p = self.store.save_render(
+                                &m.id,
+                                m.px_size,
+                                &imaging::encode_png(&out)?,
+                            )?;
+                            (p, Scaling::Fill)
+                        }
+                        _ => (ready.path.clone(), scaling),
                     };
                     renders.push((
                         AppliedRender {
                             monitor: m.id.clone(),
                             path,
                         },
-                        scaling,
+                        set_as,
                     ));
                 }
             }
@@ -1095,8 +1106,8 @@ fn item_at<'c>(
     }
 }
 
-/// macOS sometimes applies wallpapers late (or not at all on some Tahoe
-/// builds): read back and retry once, warning rather than failing.
+/// The system sometimes applies wallpapers late (macOS, or not at all on some
+/// Tahoe builds): read back and retry once, warning rather than failing.
 fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
     for (r, scaling) in sets {
         let shows = || {
@@ -1118,7 +1129,7 @@ fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
             std::thread::sleep(Duration::from_millis(500));
             if !shows() {
                 tracing::warn!(
-                    "macOS hasn't confirmed the new wallpaper on {} yet; it may appear shortly",
+                    "the system hasn't confirmed the new wallpaper on {} yet; it may appear shortly",
                     short(&r.monitor)
                 );
             }
@@ -1149,8 +1160,39 @@ pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y)
 }
 
+/// A short monitor label for messages: the first 8 characters of a macOS
+/// display UUID, or of a Windows device path after `\\?\DISPLAY#` (the
+/// monitor's model code).
 pub fn short(id: &str) -> &str {
+    let id = id.strip_prefix(r"\\?\DISPLAY#").unwrap_or(id);
     id.get(..8).unwrap_or(id)
+}
+
+/// The job's source image, decoded at most once (big enough for every target).
+fn decode_once<'a>(
+    slot: &'a mut Option<imaging::RgbImage>,
+    ready: &Ready,
+    job: &Job,
+    layout: &Layout,
+) -> Result<&'a imaging::RgbImage> {
+    if slot.is_none() {
+        let src = imaging::Dimensions {
+            width: ready.dims.0,
+            height: ready.dims.1,
+        };
+        let need = imaging::decode_long_side_for(src, &targets(job, layout));
+        *slot = Some(imaging::decode_scaled(&ready.path, need)?);
+    }
+    Ok(slot.as_ref().expect("decoded above"))
+}
+
+/// A stable dither seed per image, so re-rendering the same image gives the
+/// same file (and the store reuses it).
+fn seed(id: &str) -> u64 {
+    // FNV-1a
+    id.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 #[cfg(test)]

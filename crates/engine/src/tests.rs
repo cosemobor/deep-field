@@ -30,13 +30,24 @@ fn two_screens() -> Layout {
 struct FakeSetter {
     layout: Layout,
     set: RefCell<Vec<(MonitorId, PathBuf, Scaling)>>,
+    /// Behave like Windows (every screen gets an exact-size render).
+    exact: bool,
 }
 
 impl FakeSetter {
+    /// Behaves like macOS whatever OS the tests run on.
     fn new(layout: Layout) -> Self {
         Self {
             layout,
             set: RefCell::new(Vec::new()),
+            exact: false,
+        }
+    }
+
+    fn windows_like(layout: Layout) -> Self {
+        Self {
+            exact: true,
+            ..Self::new(layout)
         }
     }
 }
@@ -57,6 +68,9 @@ impl WallpaperSetter for FakeSetter {
             .rev()
             .find(|(id, _, _)| id == m)
             .map(|(_, p, _)| p.clone()))
+    }
+    fn exact_renders(&self) -> bool {
+        self.exact
     }
 }
 
@@ -511,4 +525,105 @@ fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
     let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
     assert_eq!(scaling, Scaling::Fill);
     assert_eq!(imaging::probe(&path).unwrap().tuple(), (3456, 2234));
+}
+
+// ---------- Windows-style exact renders ----------
+
+fn win_layout() -> Layout {
+    Layout::from_windows(&[
+        display::WinMonitor {
+            id: r"\\?\DISPLAY#SAM7179#5&1a2b&0&UID4352#{e6f07b5f}".into(),
+            rect_px: Rect::new(0.0, 0.0, 5120.0, 1440.0),
+        },
+        display::WinMonitor {
+            id: r"\\?\DISPLAY#DEL4123#5&1a2b&0&UID4353#{e6f07b5f}".into(),
+            rect_px: Rect::new(5120.0, 0.0, 1920.0, 1080.0),
+        },
+    ])
+    .unwrap()
+}
+
+#[test]
+fn windows_gets_an_exact_png_per_screen_set_with_fill() {
+    let (d, e) = engine();
+    let l = win_layout();
+    let s = FakeSetter::windows_like(l.clone());
+    let r = ready(d.path(), "PIA1", 6000, 2000);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .unwrap();
+    let set = s.set.borrow().clone();
+    assert_eq!(set.len(), 2);
+    for (id, path, scaling) in &set {
+        let m = l.monitors.iter().find(|m| &m.id == id).unwrap();
+        assert_eq!(*scaling, Scaling::Fill, "always Fill: the fit is baked in");
+        assert!(path.starts_with(e.store().renders_dir()));
+        assert_eq!(path.extension().unwrap(), "png");
+        assert_eq!(imaging::probe(path).unwrap().tuple(), m.px_size);
+        // Device paths never leak into file names.
+        let name = path.file_name().unwrap().to_string_lossy();
+        assert!(!name.contains('\\') && !name.contains('?') && !name.contains('#'));
+    }
+    // History points at the renders, so "Now showing" finds the image.
+    let history = e.store().history().unwrap();
+    let current: Vec<PathBuf> = set.iter().map(|(_, p, _)| p.clone()).collect();
+    assert_eq!(images_showing(&history, &current), vec!["PIA1".to_string()]);
+}
+
+#[test]
+fn windows_small_image_is_fitted_into_an_exact_render() {
+    let (d, e) = engine();
+    let l = Layout {
+        monitors: vec![win_layout().monitors[1].clone()],
+    };
+    let s = FakeSetter::windows_like(l.clone());
+    // Too small to fill 5120x1440 without enlarging it a lot: Auto fits it.
+    let r = ready(d.path(), "SMALL", 900, 900);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
+    let shown = e
+        .apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .unwrap();
+    assert_eq!(shown[0].screens[0].2, "Fit", "reported as fitted");
+    let (_, path, scaling) = s.set.borrow()[0].clone();
+    assert_eq!(scaling, Scaling::Fill);
+    assert_eq!(imaging::probe(&path).unwrap().tuple(), (5120, 1440));
+}
+
+#[test]
+fn windows_renders_are_reused_for_the_same_image() {
+    let (d, e) = engine();
+    let l = win_layout();
+    let s = FakeSetter::windows_like(l.clone());
+    let r = ready(d.path(), "PIA2", 900, 900); // fitted: uses the dithered blur
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .unwrap();
+    let first: Vec<PathBuf> = s.set.borrow().iter().map(|x| x.1.clone()).collect();
+    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .unwrap();
+    let second: Vec<PathBuf> = s.set.borrow()[2..].iter().map(|x| x.1.clone()).collect();
+    assert_eq!(first, second, "same image, same files");
+}
+
+#[test]
+fn windows_dry_run_renders_nothing() {
+    let (d, e) = engine();
+    let l = win_layout();
+    let s = FakeSetter::windows_like(l.clone());
+    let r = ready(d.path(), "PIA3", 6000, 2000);
+    let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
+    e.apply(&s, &l, &Settings::default(), &chosen, true, None, None)
+        .unwrap();
+    assert!(s.set.borrow().is_empty());
+    assert!(!e.store().renders_dir().exists());
+}
+
+#[test]
+fn short_monitor_labels() {
+    assert_eq!(short("37D8832A-2D66-02CA-B9F7-8F30A301B230"), "37D8832A");
+    assert_eq!(
+        short(r"\\?\DISPLAY#SAM7179#5&1a2b&0&UID4352#{x}"),
+        "SAM7179#"
+    );
+    assert_eq!(short("abc"), "abc");
 }

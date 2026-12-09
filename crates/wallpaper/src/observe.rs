@@ -16,12 +16,7 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 
 use crate::WallpaperError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SystemEvent {
-    Wake,
-    ScreensChanged,
-    SpaceChanged,
-}
+pub use crate::SystemEvent;
 
 /// Call `on_event` (on the main thread) for each event, for the life of the
 /// process. Must be called on the main thread.

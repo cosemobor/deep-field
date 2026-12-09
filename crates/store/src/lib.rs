@@ -1,7 +1,9 @@
 //! Everything kept on disk: settings, credits, history, downloaded originals,
 //! rendered wallpapers and the cached catalogue.
 //!
-//! Layout (macOS): `~/Library/Application Support/io.github.cosemobor.deep-field/`
+//! Location: `~/Library/Application Support/io.github.cosemobor.deep-field/`
+//! on macOS, `%LOCALAPPDATA%\cosemobor\deep-field\data\` on Windows (local,
+//! not roaming: downloaded images must not sync between machines).
 //! ```text
 //! settings.toml      user settings
 //! catalogue.json     last fetched catalogue
@@ -9,7 +11,8 @@
 //! credits/<id>.json  credit records
 //! state.json         scheduler state (owned by the engine)
 //! originals/         downloaded sources (the last few and the prefetch queue)
-//! renders/           span slices only, unique per content (macOS caches by path)
+//! renders/           screen-sized copies (span slices, off-centre crops, and on
+//!                    Windows every screen), unique per content (macOS caches by path)
 //! ```
 //! Set `DEEP_FIELD_HOME` to use a different directory (tests, dev).
 //! All writes are atomic (temp file + rename).
@@ -136,7 +139,9 @@ impl Store {
         }
         let dirs = directories::ProjectDirs::from("io.github", "cosemobor", "deep-field")
             .ok_or(StoreError::NoHome)?;
-        Self::open(dirs.data_dir().to_owned())
+        // The same folder as `data_dir` on macOS and Linux; on Windows the
+        // local AppData rather than the roaming one.
+        Self::open(dirs.data_local_dir().to_owned())
     }
 
     pub fn open(root: PathBuf) -> Result<Self, StoreError> {

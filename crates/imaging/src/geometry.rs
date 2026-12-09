@@ -238,4 +238,30 @@ mod tests {
             }
         }
     }
+
+    // Windows, mixed scaling in physical pixels: an ultrawide at 100% beside a
+    // 4K at 150%. The slices sit side by side in the source with no gap or
+    // overlap, and each renders at its monitor's true pixel size.
+    #[test]
+    fn span_on_windows_physical_layout() {
+        use display::WinMonitor;
+        let l = Layout::from_windows(&[
+            WinMonitor {
+                id: "uw".into(),
+                rect_px: Rect::new(0.0, 0.0, 5120.0, 1440.0),
+            },
+            WinMonitor {
+                id: "4k".into(),
+                rect_px: Rect::new(5120.0, 0.0, 3840.0, 2160.0),
+            },
+        ])
+        .unwrap();
+        let slices = span_fill((17920.0, 4320.0), &l, 0.5);
+        let uw = slices.iter().find(|s| s.monitor == "uw").unwrap();
+        let k = slices.iter().find(|s| s.monitor == "4k").unwrap();
+        assert!(approx(uw.src.x + uw.src.w, k.src.x), "edges meet");
+        assert!(approx(uw.src.w, 10240.0) && approx(k.src.w, 7680.0));
+        assert_eq!(uw.px_size, (5120, 1440));
+        assert_eq!(k.px_size, (3840, 2160));
+    }
 }

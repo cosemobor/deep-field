@@ -3,7 +3,12 @@
 //! All rectangles are in *points* (logical units) with a **top-left origin and
 //! y pointing down**. Each monitor also records its true pixel size, which is
 //! what wallpapers are rendered at. Platform producers convert their native
-//! coordinates into this model (see [`Layout::from_macos`]).
+//! coordinates into this model (see [`Layout::from_macos`] and
+//! [`Layout::from_windows`]).
+//!
+//! On Windows a "point" is a physical pixel: the layout follows Windows' own
+//! arrangement (physical `GetMonitorRECT`s, which tile edge to edge even with
+//! mixed scaling), so every monitor there has `scale == 1.0`.
 
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +63,16 @@ pub struct MacScreen {
     pub px_size: Option<(u32, u32)>,
 }
 
+/// A monitor as reported by Windows: its device path (the ID
+/// `IDesktopWallpaper` uses) and its rectangle in **physical pixels** on the
+/// virtual desktop (top-left origin at the primary monitor, y down; other
+/// monitors may have negative coordinates).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WinMonitor {
+    pub id: MonitorId,
+    pub rect_px: Rect,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Layout {
     pub monitors: Vec<Monitor>,
@@ -107,6 +122,34 @@ impl Layout {
             });
         }
         let layout = Layout { monitors }.dedupe_mirrors();
+        if layout.monitors.is_empty() {
+            return Err(LayoutError::NoMonitors);
+        }
+        Ok(layout)
+    }
+
+    /// Build a layout from Windows monitors, in physical pixels (Windows' own
+    /// arrangement). The primary monitor is the one at (0,0). Detached or
+    /// zero-size monitors are dropped; duplicated (mirrored) displays, which
+    /// share a rectangle, are de-duplicated.
+    pub fn from_windows(monitors: &[WinMonitor]) -> Result<Self, LayoutError> {
+        let mut out: Vec<Monitor> = Vec::new();
+        for m in monitors {
+            let r = m.rect_px;
+            if r.is_empty() {
+                continue;
+            }
+            out.push(Monitor {
+                id: m.id.clone(),
+                rect_pt: r,
+                px_size: (r.w.round() as u32, r.h.round() as u32),
+                scale: 1.0,
+                is_primary: r.x == 0.0 && r.y == 0.0,
+            });
+        }
+        // Stable order whatever order Windows enumerates in.
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        let layout = Layout { monitors: out }.dedupe_mirrors();
         if layout.monitors.is_empty() {
             return Err(LayoutError::NoMonitors);
         }
@@ -328,6 +371,93 @@ mod tests {
             Layout::from_macos(&[mac("z", 0.0, 0.0, 0.0, 0.0, 1.0)]),
             Err(LayoutError::NoMonitors)
         );
+    }
+
+    fn win(id: &str, x: f64, y: f64, w: f64, h: f64) -> WinMonitor {
+        WinMonitor {
+            id: id.into(),
+            rect_px: Rect::new(x, y, w, h),
+        }
+    }
+
+    // Windows: the ultrawide primary with a 2560x1440 to its left (negative x).
+    #[test]
+    fn windows_negative_origin_is_kept() {
+        let l = Layout::from_windows(&[
+            win(r"\\?\DISPLAY#UW", 0.0, 0.0, 5120.0, 1440.0),
+            win(r"\\?\DISPLAY#QHD", -2560.0, 0.0, 2560.0, 1440.0),
+        ])
+        .unwrap();
+        assert_eq!(l.canvas(), Rect::new(-2560.0, 0.0, 7680.0, 1440.0));
+        assert_eq!(l.ranked()[0].id, r"\\?\DISPLAY#QHD");
+        let uw = get(&l, r"\\?\DISPLAY#UW");
+        assert!(uw.is_primary);
+        assert_eq!(uw.px_size, (5120, 1440));
+        assert_eq!(uw.scale, 1.0);
+    }
+
+    // Windows at 150%: everything stays in physical pixels (no 1706.67 x 960).
+    #[test]
+    fn windows_scaled_monitor_stays_physical() {
+        let l = Layout::from_windows(&[win("a", 0.0, 0.0, 2560.0, 1440.0)]).unwrap();
+        assert_eq!(l.monitors[0].rect_pt, Rect::new(0.0, 0.0, 2560.0, 1440.0));
+        assert_eq!(l.monitors[0].px_size, (2560, 1440));
+    }
+
+    // Mixed 100% + 150%: physical rects touch edge to edge, no gap or overlap.
+    #[test]
+    fn windows_mixed_scaling_tiles_without_gaps() {
+        let l = Layout::from_windows(&[
+            win("uw", 0.0, 0.0, 5120.0, 1440.0),
+            win("4k", 5120.0, 0.0, 3840.0, 2160.0),
+        ])
+        .unwrap();
+        let (uw, k) = (get(&l, "uw"), get(&l, "4k"));
+        assert_eq!(uw.rect_pt.right(), k.rect_pt.x);
+        assert_eq!(k.px_size, (3840, 2160));
+        assert_eq!(l.canvas(), Rect::new(0.0, 0.0, 8960.0, 2160.0));
+    }
+
+    #[test]
+    fn windows_portrait_mirrors_and_degenerate_inputs() {
+        let l = Layout::from_windows(&[
+            win("uw", 0.0, 0.0, 5120.0, 1440.0),
+            win("p", 5120.0, -560.0, 1440.0, 2560.0),
+        ])
+        .unwrap();
+        assert_eq!(get(&l, "p").px_size, (1440, 2560));
+        assert_eq!(l.canvas(), Rect::new(0.0, -560.0, 6560.0, 2560.0));
+
+        let l = Layout::from_windows(&[
+            win("b", 0.0, 0.0, 1920.0, 1080.0),
+            win("a", 0.0, 0.0, 1920.0, 1080.0),
+            win("detached", 0.0, 0.0, 0.0, 0.0),
+        ])
+        .unwrap();
+        assert_eq!(l.monitors.len(), 1, "mirrors collapse, detached is skipped");
+        assert_eq!(l.monitors[0].id, "a", "stable: the first by ID wins");
+
+        assert_eq!(Layout::from_windows(&[]), Err(LayoutError::NoMonitors));
+        assert_eq!(
+            Layout::from_windows(&[win("z", 10.0, 0.0, 0.0, 1080.0)]),
+            Err(LayoutError::NoMonitors)
+        );
+    }
+
+    #[test]
+    fn windows_order_does_not_change_the_fingerprint() {
+        let a = Layout::from_windows(&[
+            win("x", 0.0, 0.0, 1920.0, 1080.0),
+            win("y", 1920.0, 0.0, 1920.0, 1080.0),
+        ])
+        .unwrap();
+        let b = Layout::from_windows(&[
+            win("y", 1920.0, 0.0, 1920.0, 1080.0),
+            win("x", 0.0, 0.0, 1920.0, 1080.0),
+        ])
+        .unwrap();
+        assert_eq!(a, b);
+        assert_eq!(a.fingerprint(), b.fingerprint());
     }
 
     #[test]

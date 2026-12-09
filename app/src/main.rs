@@ -1,14 +1,20 @@
-//! Deep Field: wallpapers from NASA imagery (unofficial). The menu-bar app.
+//! Deep Field: wallpapers from NASA imagery (unofficial). The menu-bar app
+//! (on Windows, the system-tray app).
 //!
 //! * Lives in the menu bar (a Dock icon only while its window is open), one
-//!   copy at a time, launches at login.
+//!   copy at a time, launches at login. On Windows it lives in the tray:
+//!   left-click opens the window, right-click shows the menu.
 //! * The menu has quick actions; everything else is in the main window
 //!   ([`window`]).
 //! * A worker thread owns the [`engine::Engine`] and checks the schedule every
 //!   minute; all network work happens there.
 //! * AppKit calls (screens, setting the wallpaper) must run on the main
 //!   thread, so the worker uses [`MainThreadSetter`], which forwards each
-//!   call to the main thread and waits for the answer.
+//!   call to the main thread and waits for the answer. (Windows doesn't need
+//!   that, but the same path keeps one code path for both.)
+
+// No console window behind the app on Windows (release builds).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -20,9 +26,11 @@ use display::{Layout, MonitorId};
 use engine::{Engine, Manual, Options, Outcome, Request, State};
 use scheduler::Frequency;
 use store::Store;
+#[cfg(target_os = "macos")]
+use tauri::ActivationPolicy;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
-use tauri::{ActivationPolicy, AppHandle, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Manager, RunEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
@@ -74,7 +82,12 @@ pub(crate) struct AppState {
     store: Store,
 }
 
+/// Passed by the login item on Windows: started at sign-in, so never open a window.
+const MINIMIZED: &str = "--minimized";
+
 fn main() {
+    // Windows: physical-pixel monitor sizes (no-op elsewhere).
+    wallpaper::prepare_process();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -89,6 +102,7 @@ fn main() {
     // login and updates won't work there, so ask to move it first.
     let misplaced = !cfg!(debug_assertions)
         && std::env::current_exe().is_ok_and(|p| is_misplaced(&p.to_string_lossy()));
+    let at_login = std::env::args().any(|a| a == MINIMIZED);
     let (tx, rx) = mpsc::channel::<Cmd>();
     let rx = Arc::new(Mutex::new(Some(rx)));
 
@@ -99,7 +113,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            None::<Vec<&str>>,
+            login_args(),
         ))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -149,6 +163,7 @@ fn main() {
             .expect("valid response")
         })
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
             app.set_activation_policy(ActivationPolicy::Accessory);
             if misplaced {
                 window::open_move(app.handle());
@@ -158,11 +173,15 @@ fn main() {
                 // Launch at login is on by default (disclosed in the menu).
                 let _ = app.autolaunch().enable();
                 let _ = store.save_settings(&store.settings().unwrap_or_default());
+            } else if cfg!(windows) && app.autolaunch().is_enabled().unwrap_or(false) {
+                // The Run key stores the exe path: rewrite it in case an
+                // update or reinstall moved the app.
+                let _ = app.autolaunch().enable();
             }
             build_tray(app.handle())?;
             observe_system(app.handle());
             updater::start(app.handle());
-            if first_run {
+            if first_run && !at_login {
                 window::open_welcome(app.handle());
             }
             let rx = rx.lock().unwrap().take().expect("setup runs once");
@@ -186,6 +205,11 @@ fn main() {
             api.prevent_exit();
         }
     });
+}
+
+/// Arguments the login item starts the app with.
+fn login_args() -> Option<Vec<&'static str>> {
+    cfg!(windows).then(|| vec![MINIMIZED])
 }
 
 /// Running from somewhere macOS won't let it stay: a mounted disk image or
@@ -271,15 +295,34 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id(TRAY)
+        .tooltip("Deep Field")
+        .menu(&menu)
+        .on_menu_event(|app, event| on_menu(app, event.id.as_ref()));
+    // macOS: a template image (the menu bar tints it) and the menu on click.
+    #[cfg(not(windows))]
+    let tray = tray
         .icon_templated(tauri::image::Image::from_bytes(include_bytes!(
             "../icons/tray-template.png"
         ))?)
-        .tooltip("Deep Field")
-        .menu(&menu)
-        .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| on_menu(app, event.id.as_ref()))
-        .build(app)?;
+        .show_menu_on_left_click(true);
+    // Windows: an icon to suit the taskbar's theme; left-click opens the
+    // window, right-click shows the menu (Windows' own convention).
+    #[cfg(windows)]
+    let tray = tray
+        .icon(tray_icon()?)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let tauri::tray::TrayIconEvent::Click {
+                button: tauri::tray::MouseButton::Left,
+                button_state: tauri::tray::MouseButtonState::Up,
+                ..
+            } = event
+            {
+                window::open(tray.app_handle(), "collection");
+            }
+        });
+    tray.build(app)?;
 
     *state.handles.lock().unwrap() = Some(Handles {
         menu,
@@ -291,6 +334,27 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         update,
     });
     Ok(())
+}
+
+const TRAY: &str = "main";
+
+/// The tray icon for the taskbar's current theme: dark on a light taskbar,
+/// white on a dark one.
+#[cfg(windows)]
+fn tray_icon() -> tauri::Result<tauri::image::Image<'static>> {
+    tauri::image::Image::from_bytes(if wallpaper::observe::taskbar_is_light() {
+        include_bytes!("../icons/tray-dark.png")
+    } else {
+        include_bytes!("../icons/tray-light.png")
+    })
+}
+
+/// Light/dark changed: swap the tray icon.
+#[cfg(windows)]
+fn retheme_tray(app: &AppHandle) {
+    if let (Some(tray), Ok(icon)) = (app.tray_by_id(TRAY), tray_icon()) {
+        let _ = tray.set_icon(Some(icon));
+    }
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -478,20 +542,30 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
     }
 }
 
-/// Wake and screen changes nudge the worker (main thread only).
-#[cfg(not(target_os = "macos"))]
+/// Wake and screen changes nudge the worker.
+#[cfg(not(any(target_os = "macos", windows)))]
 fn observe_system(_app: &AppHandle) {}
 
-/// Wake and screen changes nudge the worker (main thread only).
-#[cfg(target_os = "macos")]
+/// Wake and screen changes nudge the worker (call on the main thread).
+#[cfg(any(target_os = "macos", windows))]
 fn observe_system(app: &AppHandle) {
+    use wallpaper::SystemEvent as E;
     let tx = app.state::<AppState>().tx.lock().unwrap().clone();
+    #[cfg(windows)]
+    let handle = app.clone();
     let r = wallpaper::observe::observe(move |e| {
-        let _ = tx.send(match e {
-            wallpaper::observe::SystemEvent::Wake => Cmd::Wake,
-            wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
-            wallpaper::observe::SystemEvent::SpaceChanged => Cmd::Refresh,
-        });
+        let cmd = match e {
+            // An unlock is like a wake: the network may have been away too.
+            E::Wake | E::Unlock => Cmd::Wake,
+            E::ScreensChanged => Cmd::Screens,
+            E::SpaceChanged | E::WallpaperChanged => Cmd::Refresh,
+            E::ThemeChanged => {
+                #[cfg(windows)]
+                retheme_tray(&handle);
+                return;
+            }
+        };
+        let _ = tx.send(cmd);
     });
     if let Err(e) = r {
         tracing::warn!("cannot watch for wake and screen changes: {e}");

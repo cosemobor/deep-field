@@ -268,8 +268,11 @@
       <section id="v-grid" hidden>
         <div class="welcome" id="welcome" hidden>
           <strong>You're all set.</strong>
-          <p>Today's image is on your desktop. Deep Field lives in the menu bar (the ringed planet, top right) for Next and Random. Open this window to browse, crop and set any image.</p>
-          <p class="muted">It starts when you log in, so macOS may say it "can run in the background". You can turn that off in Settings.</p>
+          <p class="mac-only">Today's image is on your desktop. Deep Field lives in the menu bar (the ringed planet, top right) for Next and Random. Open this window to browse, crop and set any image.</p>
+          <p class="muted mac-only">It starts when you log in, so macOS may say it "can run in the background". You can turn that off in Settings.</p>
+          <p class="win-only">Today's image is on your desktop. Deep Field lives in the system tray (the ringed planet, bottom right). Click it to open this window; right-click it for Next and Random.</p>
+          <p class="win-only"><strong>Keep it in sight:</strong> Windows hides new tray icons. Click the <strong>^</strong> arrow next to the clock, then drag the ringed planet onto the taskbar.</p>
+          <p class="muted win-only">It starts when you sign in. You can turn that off in Settings.</p>
         </div>
         <h1 id="gridTitle"></h1>
         <div class="summary" id="summary" aria-live="polite"></div>
@@ -322,7 +325,8 @@
         <h2>About</h2>
         <div class="group">
           <div class="row"><div class="label">Deep Field <span class="muted">· wallpapers from NASA imagery (unofficial)</span> <span class="muted" id="version"></span></div></div>
-          <div class="row"><div class="label muted small">macOS sets the wallpaper on the desktop (Space) you're on. To use it on other desktops, switch to each one and choose Next image.</div></div>
+          <div class="row mac-only"><div class="label muted small">macOS sets the wallpaper on the desktop (Space) you're on. To use it on other desktops, switch to each one and choose Next image.</div></div>
+          <div class="row win-only"><div class="label muted small">If you use several virtual desktops, Windows may keep a different picture on each. To update another desktop, switch to it and choose Next image.</div></div>
           <div class="row"><div class="label muted small">Imagery from NASA. Not affiliated with or endorsed by NASA.</div></div>
           <div class="row"><div class="label"><a data-href="https://github.com/cosemobor/deep-field">Source code</a> · <a data-href="https://github.com/cosemobor/deep-field/issues">Report a problem</a></div></div>
         </div>
@@ -417,6 +421,10 @@
 
   // ---------- startup ----------
 
+  // Windows wording where the platforms differ (tray, virtual desktops).
+  const isWindows = navigator.userAgent.includes("Windows");
+  for (const el of document.querySelectorAll(isWindows ? ".mac-only" : ".win-only")) el.hidden = true;
+
   async function start() {
     if (params.has("move")) {
       $("move").hidden = false;
@@ -505,7 +513,7 @@
     $("monitor_mode").value = s.monitor_mode;
     $("fit").value = s.fit;
     $("login").checked = view.login;
-    $("downloads").textContent = `${view.downloads_mb} MB on this Mac. Old images are deleted automatically.`;
+    $("downloads").textContent = `${view.downloads_mb} MB on this ${isWindows ? "PC" : "Mac"}. Old images are deleted automatically.`;
     $("version").textContent = "Version " + view.version;
     if (view.update) {
       $("updateText").textContent = `Version ${view.update} is available.`;

@@ -133,6 +133,8 @@ impl From<FitArg> for FitMode {
 }
 
 fn main() {
+    // Windows: physical-pixel monitor sizes (no-op elsewhere).
+    wallpaper::prepare_process();
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::new(if cli.verbose {

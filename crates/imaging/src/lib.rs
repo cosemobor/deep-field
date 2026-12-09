@@ -6,6 +6,8 @@ pub mod render;
 pub mod score;
 
 pub use decode::{Dimensions, decode_long_side_for, decode_scaled, probe};
+/// The decoded image type every function here takes and returns.
+pub use image::RgbImage;
 pub use render::{encode_jpeg, encode_png, render, resize_region};
 pub use score::{
     Fit, FitDecision, FitMode, MIN_COVER, SHARP_FILL_LIMIT, SOFT_FILL_LIMIT, Score,

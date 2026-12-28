@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 6,
-  "generated": "2026-11-29",
+  "version": 7,
+  "generated": "2026-12-27",
   "categories": [
     {
       "id": "galaxies_nebulae",
@@ -1362,6 +1362,957 @@
           "height": 5504,
           "rights": "nasa_public_domain",
           "bytes": 12675196
+        }
+      ]
+    },
+    {
+      "id": "spacecraft",
+      "name": "Spacecraft",
+      "items": [
+        {
+          "nasa_id": "iss067e188939",
+          "title": "SpaceX Dragon resupply ship approaching the station, seen from Dragon Freedom",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2175909
+        },
+        {
+          "nasa_id": "iss065e281806",
+          "title": "SpaceX Crew Dragon Endeavour docked to the space station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1373846
+        },
+        {
+          "nasa_id": "iss071e045750",
+          "title": "SpaceX Dragon cargo spacecraft docked to the Harmony module",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 6111388
+        },
+        {
+          "nasa_id": "iss071e170979",
+          "title": "Boeing's Starliner approaches the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 4181411
+        },
+        {
+          "nasa_id": "iss071e418233",
+          "title": "Cygnus awaiting capture by the Canadarm2",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1720632
+        },
+        {
+          "nasa_id": "iss072e746391",
+          "title": "SpaceX Dragon Endurance approaches the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 4954452
+        },
+        {
+          "nasa_id": "iss072e941652",
+          "title": "Soyuz MS-27 approaches the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2713370
+        },
+        {
+          "nasa_id": "iss074e0494671",
+          "title": "Progress 93 cargo spacecraft departs the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1372544
+        },
+        {
+          "nasa_id": "iss075e0189518",
+          "title": "Cygnus XL in the grip of the Canadarm2 robotic arm",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1707152
+        },
+        {
+          "nasa_id": "NM18-309-026",
+          "title": "Space shuttle Atlantis preparing to dock with Mir",
+          "credit": "NASA/JSC",
+          "width": 4023,
+          "height": 2656,
+          "rights": "nasa_public_domain",
+          "bytes": 3086191
+        },
+        {
+          "nasa_id": "NM18-309-028",
+          "title": "Space shuttle Atlantis and its open payload bay, seen from Mir",
+          "credit": "NASA/JSC",
+          "width": 4023,
+          "height": 2658,
+          "rights": "nasa_public_domain",
+          "bytes": 3164562
+        },
+        {
+          "nasa_id": "SLS_MAF_20260401_ArtemisIILaunch_03",
+          "title": "Artemis II launch",
+          "credit": "NASA/Michael DeMocker",
+          "width": 4095,
+          "height": 2730,
+          "rights": "nasa_public_domain",
+          "bytes": 5534173
+        },
+        {
+          "nasa_id": "iss049e009355",
+          "title": "Soyuz docked to the station above city lights",
+          "credit": "Takuya Onishi",
+          "width": 4928,
+          "height": 3280,
+          "rights": "third_party",
+          "bytes": 3193660
+        },
+        {
+          "nasa_id": "iss055e009959",
+          "title": "SpaceX Dragon approaches the space station",
+          "credit": "Ricky Arnold",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 2749331
+        },
+        {
+          "nasa_id": "iss059e025366",
+          "title": "Cygnus space freighter approaches the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2820529
+        },
+        {
+          "nasa_id": "iss062e085678",
+          "title": "SpaceX Dragon resupply ship approaching the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2237595
+        },
+        {
+          "nasa_id": "iss067e065888",
+          "title": "Boeing's Starliner seen from a window on SpaceX Dragon Freedom",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2388776
+        },
+        {
+          "nasa_id": "iss067e066884",
+          "title": "SpaceX Dragon Freedom docked to the space station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2165792
+        },
+        {
+          "nasa_id": "iss069e091770",
+          "title": "Two Soyuz crew ships docked to the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2350899
+        },
+        {
+          "nasa_id": "iss071e265103",
+          "title": "Boeing's Starliner docked to the space station above Earth",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 6941566
+        },
+        {
+          "nasa_id": "iss071e373018",
+          "title": "Soyuz MS-25 silhouetted against Earth",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 8279859
+        },
+        {
+          "nasa_id": "iss073e0505071",
+          "title": "SpaceX Dragon approaches the station, seen through a window",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 5363770
+        },
+        {
+          "nasa_id": "iss020e021316",
+          "title": "Space shuttle Endeavour seen from the space station",
+          "credit": "NASA/JSC",
+          "width": 6080,
+          "height": 4160,
+          "rights": "nasa_public_domain",
+          "bytes": 4358144
+        },
+        {
+          "nasa_id": "iss021e029818",
+          "title": "Space shuttle Atlantis approaching the space station",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1404309
+        },
+        {
+          "nasa_id": "s125e011768",
+          "title": "Hubble Space Telescope released from space shuttle Atlantis",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1430399
+        },
+        {
+          "nasa_id": "s131e005956",
+          "title": "External tank after separating from space shuttle Discovery",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1282760
+        },
+        {
+          "nasa_id": "as09-21-3183",
+          "title": "Apollo 9 lunar module Spider in Earth orbit",
+          "credit": "NASA/JSC",
+          "width": 4092,
+          "height": 4092,
+          "rights": "nasa_public_domain",
+          "bytes": 1861724
+        },
+        {
+          "nasa_id": "as12-46-6728",
+          "title": "Apollo 12: Alan Bean climbs down the lunar module ladder",
+          "credit": "NASA",
+          "width": 10590,
+          "height": 10590,
+          "rights": "nasa_public_domain",
+          "bytes": 12485370
+        },
+        {
+          "nasa_id": "sts074-716-021",
+          "title": "Mir space station seen from space shuttle Atlantis",
+          "credit": "NASA/JSC",
+          "width": 6812,
+          "height": 6812,
+          "rights": "nasa_public_domain",
+          "bytes": 5429914
+        },
+        {
+          "nasa_id": "s40-612-005",
+          "title": "Spacelab in space shuttle Columbia's cargo bay",
+          "credit": "NASA/JSC",
+          "width": 4666,
+          "height": 4701,
+          "rights": "nasa_public_domain",
+          "bytes": 3202324
+        }
+      ]
+    },
+    {
+      "id": "iss",
+      "name": "International Space Station",
+      "items": [
+        {
+          "nasa_id": "iss062e087642",
+          "title": "SpaceX Dragon and the station's solar arrays above Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2628955
+        },
+        {
+          "nasa_id": "iss064e018944",
+          "title": "Two spaceships attached to the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2563634
+        },
+        {
+          "nasa_id": "iss067e021777",
+          "title": "Canadarm2 and a main solar array above Earth",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 3146917
+        },
+        {
+          "nasa_id": "iss071e439629",
+          "title": "Cygnus space freighter attached to the Unity module",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1905986
+        },
+        {
+          "nasa_id": "jsc2021e064218_alt",
+          "title": "The International Space Station seen from SpaceX Crew Dragon Endeavour",
+          "credit": "NASA/JSC",
+          "width": 3888,
+          "height": 2287,
+          "rights": "nasa_public_domain",
+          "bytes": 3151928
+        },
+        {
+          "nasa_id": "iss035e034210",
+          "title": "Soyuz spacecraft seen from the Cupola",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2848,
+          "rights": "nasa_public_domain",
+          "bytes": 1595436
+        },
+        {
+          "nasa_id": "iss056e085362",
+          "title": "SpaceX Dragon cargo craft berthed to the space station",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2247053
+        },
+        {
+          "nasa_id": "iss058e005961",
+          "title": "Canadarm2 and the Dextre robotic hand at night",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2424778
+        },
+        {
+          "nasa_id": "iss067e359846",
+          "title": "Astronauts wave from the Cupola's windows",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2517990
+        },
+        {
+          "nasa_id": "iss070e014288",
+          "title": "Canadarm2 with Dextre above Earth at night",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 7459214
+        },
+        {
+          "nasa_id": "iss071e196615",
+          "title": "Orbital sunrise on the station's solar arrays",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 6393336
+        },
+        {
+          "nasa_id": "iss071e256593",
+          "title": "The Milky Way behind SpaceX Dragon Endeavour",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 14881485
+        },
+        {
+          "nasa_id": "iss071e457356",
+          "title": "Station solar arrays above a moonlit Pacific Ocean",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9369344
+        },
+        {
+          "nasa_id": "iss071e523798",
+          "title": "The Milky Way from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 13360262
+        },
+        {
+          "nasa_id": "iss072e031284",
+          "title": "SpaceX Dragon above Hurricane Milton",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9276087
+        },
+        {
+          "nasa_id": "iss072e316172",
+          "title": "The International Space Station seen from a SpaceX Dragon",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 9031530
+        },
+        {
+          "nasa_id": "iss074e0000116",
+          "title": "Soyuz MS-27 backs away from the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 5629610
+        },
+        {
+          "nasa_id": "iss075e0068625",
+          "title": "The Alpha Magnetic Spectrometer on the station's starboard truss",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2903287
+        },
+        {
+          "nasa_id": "iss075e0292191",
+          "title": "Canadarm2 above the lights of Southeast Asia",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 12922101
+        },
+        {
+          "nasa_id": "iss020e005815",
+          "title": "The station's port truss and solar arrays at Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1468517
+        },
+        {
+          "nasa_id": "iss020e022626",
+          "title": "Space shuttle Endeavour docked to the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1297029
+        },
+        {
+          "nasa_id": "iss026e024414",
+          "title": "Dextre in front of the station's solar arrays",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 2668142
+        },
+        {
+          "nasa_id": "iss026e031247",
+          "title": "The Cupola from outside",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1304923
+        },
+        {
+          "nasa_id": "s132e013215",
+          "title": "The International Space Station after space shuttle Atlantis undocked",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2929,
+          "rights": "nasa_public_domain",
+          "bytes": 1372525
+        },
+        {
+          "nasa_id": "s131e009455",
+          "title": "Spacewalkers beside space shuttle Discovery at the station",
+          "credit": "NASA/JSC",
+          "width": 4256,
+          "height": 2913,
+          "rights": "nasa_public_domain",
+          "bytes": 1302395
+        },
+        {
+          "nasa_id": "jsc2021e064213_alt",
+          "title": "The International Space Station seen from SpaceX Crew Dragon Endeavour",
+          "credit": "NASA/JSC",
+          "width": 4968,
+          "height": 3701,
+          "rights": "nasa_public_domain",
+          "bytes": 4203797
+        },
+        {
+          "nasa_id": "sts098-713a-075",
+          "title": "The International Space Station over Earth during a fly-around",
+          "credit": "NASA/JSC",
+          "width": 4096,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 2926321
+        }
+      ]
+    },
+    {
+      "id": "spacewalks",
+      "name": "Spacewalks",
+      "items": [
+        {
+          "nasa_id": "iss063e053998",
+          "title": "Spacewalkers Bob Behnken and Chris Cassidy give a thumbs up",
+          "credit": "Doug Hurley",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 2747745
+        },
+        {
+          "nasa_id": "jsc2011e118363",
+          "title": "Apollo 16 panorama: John Young at the lunar rover",
+          "credit": "NASA/JSC",
+          "width": 10000,
+          "height": 3379,
+          "rights": "nasa_public_domain",
+          "bytes": 3634584
+        },
+        {
+          "nasa_id": "iss053e119676",
+          "title": "Joe Acaba on a foot restraint during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1446039
+        },
+        {
+          "nasa_id": "iss069e005734",
+          "title": "Spacewalkers Stephen Bowen and Sultan Alneyadi",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 3327777
+        },
+        {
+          "nasa_id": "iss069e020587",
+          "title": "Woody Hoburg rides the Canadarm2 during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2190424
+        },
+        {
+          "nasa_id": "iss072e487421",
+          "title": "Suni Williams during a spacewalk outside the space station",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 2473872
+        },
+        {
+          "nasa_id": "iss072e574845",
+          "title": "Spacewalkers Butch Wilmore and Suni Williams",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 5141180
+        },
+        {
+          "nasa_id": "iss037e028076",
+          "title": "The station reflected in a spacewalker's visor",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2848,
+          "rights": "nasa_public_domain",
+          "bytes": 2087863
+        },
+        {
+          "nasa_id": "iss051e041081",
+          "title": "Jack Fischer works outside the Kibo laboratory",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 3280,
+          "rights": "nasa_public_domain",
+          "bytes": 2599712
+        },
+        {
+          "nasa_id": "iss053e095794",
+          "title": "Mark Vande Hei during a spacewalk above Earth",
+          "credit": "Mark T. Vande Hei",
+          "width": 4928,
+          "height": 3280,
+          "rights": "third_party",
+          "bytes": 2102190
+        },
+        {
+          "nasa_id": "iss054e022850",
+          "title": "Mark Vande Hei's spacewalk self-portrait",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2102452
+        },
+        {
+          "nasa_id": "iss061e058144",
+          "title": "Andrew Morgan at the Starboard-3 truss during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2096361
+        },
+        {
+          "nasa_id": "iss061e064798",
+          "title": "A spacewalker's boot above Earth",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2572686
+        },
+        {
+          "nasa_id": "iss061e129665",
+          "title": "Christina Koch tethered to the station's Port-6 truss",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2206544
+        },
+        {
+          "nasa_id": "iss061e142964",
+          "title": "Luca Parmitano during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2330712
+        },
+        {
+          "nasa_id": "iss061e144323",
+          "title": "Andrew Morgan tethered to the station during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2786200
+        },
+        {
+          "nasa_id": "iss063e033403",
+          "title": "A spacewalker's gloves and camera reflected in a helmet visor",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2552827
+        },
+        {
+          "nasa_id": "iss063e049941",
+          "title": "Chris Cassidy works during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2340771
+        },
+        {
+          "nasa_id": "iss064e026978",
+          "title": "Victor Glover during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 9076641
+        },
+        {
+          "nasa_id": "iss065e121232",
+          "title": "Thomas Pesquet during a spacewalk to install solar arrays",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2566579
+        },
+        {
+          "nasa_id": "iss065e137118",
+          "title": "Shane Kimbrough installs roll-out solar arrays",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 3785535
+        },
+        {
+          "nasa_id": "iss065e137140",
+          "title": "Shane Kimbrough during a spacewalk at the station's truss",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2913307
+        },
+        {
+          "nasa_id": "iss065e376077",
+          "title": "Akihiko Hoshide during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2602917
+        },
+        {
+          "nasa_id": "iss066e085481",
+          "title": "Kayla Barron during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2986653
+        },
+        {
+          "nasa_id": "iss066e174224",
+          "title": "Matthias Maurer during a spacewalk",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 3290099
+        },
+        {
+          "nasa_id": "AS17-140-21493",
+          "title": "Apollo 17: the lunar rover beside the boulder at Station 6",
+          "credit": "NASA/JSC",
+          "width": 4078,
+          "height": 3998,
+          "rights": "nasa_public_domain",
+          "bytes": 2449085
+        },
+        {
+          "nasa_id": "AS12-46-6780",
+          "title": "Apollo 12: Alan Bean on the lunar surface",
+          "credit": "NASA/JSC",
+          "width": 5659,
+          "height": 5659,
+          "rights": "nasa_public_domain",
+          "bytes": 5669148
+        },
+        {
+          "nasa_id": "s84-27034a",
+          "title": "Bruce McCandless flies the Manned Maneuvering Unit",
+          "credit": "NASA/JSC",
+          "width": 4782,
+          "height": 4782,
+          "rights": "nasa_public_domain",
+          "bytes": 6353431
+        },
+        {
+          "nasa_id": "sts051-98-010",
+          "title": "James Newman on a foot restraint above Earth",
+          "credit": "NASA/JSC",
+          "width": 4551,
+          "height": 4530,
+          "rights": "nasa_public_domain",
+          "bytes": 2205577
+        },
+        {
+          "nasa_id": "as11-40-5873",
+          "title": "Apollo 11: Buzz Aldrin on the lunar surface",
+          "credit": "NASA/JSC",
+          "width": 3928,
+          "height": 3944,
+          "rights": "nasa_public_domain",
+          "bytes": 8613765
+        }
+      ]
+    },
+    {
+      "id": "flags",
+      "name": "The flag in space",
+      "items": [
+        {
+          "nasa_id": "iss044e000292",
+          "title": "Flag Day in the Cupola",
+          "credit": "Scott Kelly",
+          "width": 4928,
+          "height": 3280,
+          "rights": "third_party",
+          "bytes": 1799722
+        },
+        {
+          "nasa_id": "iss045e105414",
+          "title": "U.S. flag in the Cupola",
+          "credit": "Kjell Lindgren",
+          "width": 4928,
+          "height": 3280,
+          "rights": "third_party",
+          "bytes": 2087515
+        },
+        {
+          "nasa_id": "iss059e021014",
+          "title": "American flag in the Cupola windows",
+          "credit": "Nick Hague",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1687330
+        },
+        {
+          "nasa_id": "iss061e027847",
+          "title": "U.S. flag in a Cupola window",
+          "credit": "Drew Morgan",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1757358
+        },
+        {
+          "nasa_id": "iss065e155985",
+          "title": "U.S. flag in the Cupola window",
+          "credit": "Megan McArthur",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1929829
+        },
+        {
+          "nasa_id": "iss068e056648",
+          "title": "American flag in the Cupola",
+          "credit": "Nicole Mann",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1593612
+        },
+        {
+          "nasa_id": "iss068e061306",
+          "title": "American flag in a Cupola window",
+          "credit": "Nicole Mann",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1809254
+        },
+        {
+          "nasa_id": "as11-40-5874",
+          "title": "Apollo 11: Buzz Aldrin beside the U.S. flag",
+          "credit": "NASA/JSC",
+          "width": 3922,
+          "height": 3882,
+          "rights": "nasa_public_domain",
+          "bytes": 2236993
+        },
+        {
+          "nasa_id": "as14-66-9233",
+          "title": "Apollo 14: Edgar Mitchell beside the U.S. flag",
+          "credit": "NASA/JSC",
+          "width": 4095,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 2159592
+        },
+        {
+          "nasa_id": "as16-113-18342",
+          "title": "Apollo 16: Charles Duke salutes the U.S. flag",
+          "credit": "NASA/JSC",
+          "width": 3892,
+          "height": 3972,
+          "rights": "nasa_public_domain",
+          "bytes": 2405972
+        },
+        {
+          "nasa_id": "iss071e257004",
+          "title": "American flag in the window of Boeing's Starliner",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 2768,
+          "rights": "nasa_public_domain",
+          "bytes": 1925458
+        },
+        {
+          "nasa_id": "iss028e017451",
+          "title": "The STS-135 flag on the Harmony hatch",
+          "credit": "NASA/JSC",
+          "width": 4288,
+          "height": 2848,
+          "rights": "nasa_public_domain",
+          "bytes": 1392112
+        },
+        {
+          "nasa_id": "iss065e155986",
+          "title": "U.S. flag floating in the Cupola",
+          "credit": "Megan McArthur",
+          "width": 5568,
+          "height": 3712,
+          "rights": "third_party",
+          "bytes": 1768827
+        },
+        {
+          "nasa_id": "iss068e036135",
+          "title": "Nicole Mann and the flag in the Cupola, from outside",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4442506
+        },
+        {
+          "nasa_id": "NHQ202601170085",
+          "title": "Artemis II rollout",
+          "credit": "NASA/Joel Kowsky",
+          "width": 6590,
+          "height": 4690,
+          "rights": "nasa_public_domain",
+          "bytes": 14943370
+        },
+        {
+          "nasa_id": "as14-66-09305",
+          "title": "Apollo 14: the lunar module and flag in the Sun's glare",
+          "credit": "NASA/JSC",
+          "width": 3910,
+          "height": 3910,
+          "rights": "nasa_public_domain",
+          "bytes": 2870333
         }
       ]
     }

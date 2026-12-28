@@ -505,10 +505,290 @@ CATEGORIES: dict[str, tuple[str, list[str], list[str]]] = {
         'Earth at night Spain',
         'Earth at night Texas',
     ], []),
+    "spacecraft": ("Spacecraft", [
+        'space shuttle in orbit',
+        'space shuttle payload bay Earth',
+        'space shuttle Atlantis docked',
+        'space shuttle Endeavour docked station',
+        'space shuttle Discovery flyaround',
+        'space shuttle approaches International Space Station',
+        'space shuttle rendezvous pitch maneuver',
+        'space shuttle Earth limb',
+        'Hubble Space Telescope servicing mission orbit',
+        'Hubble Space Telescope release shuttle',
+        'Apollo command and service module lunar orbit',
+        'Apollo lunar module ascent stage',
+        'Apollo lunar module on the Moon',
+        'Apollo 9 lunar module Spider',
+        'Apollo 17 lunar roving vehicle',
+        'Apollo-Soyuz spacecraft',
+        'Skylab in orbit',
+        'Gemini 7 rendezvous',
+        'Gemini Agena docking',
+        'Orion spacecraft Moon Artemis I',
+        'Orion spacecraft Earth Artemis I',
+        'Orion Artemis II Moon',
+        'Crew Dragon approaches station',
+        'Crew Dragon Endeavour docked',
+        'cargo Dragon approaches station',
+        'Soyuz spacecraft approaches station',
+        'Soyuz docked Earth',
+        'Progress spacecraft departs',
+        'Cygnus spacecraft Canadarm2',
+        'Starliner approaches station',
+        'HTV cargo craft station',
+        'Dream Chaser',
+        'space shuttle launch',
+        'Saturn V launch Apollo',
+        'Space Launch System Artemis I launch',
+        'Space Launch System launch pad Moon',
+        'Falcon 9 Crew Dragon launch',
+        'Falcon Heavy launch',
+        'Atlas V launch',
+        'space shuttle night launch',
+        'space shuttle landing',
+        'shuttle carrier aircraft',
+        'Mir space station shuttle',
+        'space shuttle external tank separation',
+        'SpaceX Dragon resupply ship approaches International Space Station',
+        'SpaceX Dragon Freedom crew ship docked',
+        'SpaceX Dragon Endurance approaches',
+        'SpaceX Dragon Endeavour crew ship pictured',
+        'Dragon cargo spacecraft pictured above Earth',
+        'Cygnus space freighter approaches',
+        'Cygnus cymbal-shaped solar arrays',
+        'Soyuz MS crew ship pictured docked',
+        'Progress resupply ship pictured approaching',
+        'Boeing Starliner spacecraft pictured docked',
+        'Nauka multipurpose laboratory module approaches',
+        'crew ship pictured from window orbital sunrise',
+    ], []),
+    "iss": ("International Space Station", [
+        'International Space Station flyaround',
+        'International Space Station from space shuttle',
+        'International Space Station from Crew Dragon',
+        'International Space Station from Soyuz',
+        'International Space Station backdropped Earth',
+        'International Space Station solar arrays Earth',
+        'International Space Station cupola Earth',
+        'International Space Station Canadarm2 Earth',
+        'International Space Station truss',
+        'International Space Station Kibo exterior',
+        'International Space Station night aurora solar array',
+        'International Space Station sunrise solar arrays',
+        'International Space Station Moon',
+        'International Space Station transit Sun',
+        'International Space Station transit Moon',
+        'space station after undocking',
+        'space station STS-135 flyaround',
+        'space station STS-132',
+        'space station STS-119',
+        'space station STS-130 cupola',
+        'space station Expedition 56 Soyuz flyaround',
+        'space station Crew-2 flyaround',
+        'space station roll out solar arrays',
+        'space station Milky Way',
+        'space station docked spacecraft Earth',
+        'space station Earth horizon exterior',
+        'space station radiators',
+        'space station Destiny laboratory exterior',
+        'space station airlock exterior',
+        'space station Dextre',
+        'cupola window view',
+        'space station robotic arm city lights',
+        'space station over clouds',
+        'space station ocean exterior',
+        'space station Tranquility',
+        'space station Harmony node exterior',
+        'space station Columbus module exterior',
+        'space station Zvezda exterior',
+        'space station starboard truss',
+        'space station port truss',
+        'International Space Station pictured from SpaceX Crew Dragon Endeavour fly around',
+        'station pictured from the SpaceX Dragon Freedom',
+        'station solar arrays orbital sunset',
+        'Expedition cupola seven windows',
+        'Canadarm2 robotic arm pictured above Earth',
+        'station main solar arrays pictured aurora',
+    ], []),
+    "spacewalks": ("Spacewalks", [
+        'spacewalk',
+        'spacewalk Earth background',
+        'spacewalk Earth limb',
+        'spacewalk solar array',
+        'spacewalk selfie',
+        'spacewalk helmet visor reflection',
+        'spacewalk foot restraint Canadarm2',
+        'spacewalk robotic arm astronaut',
+        'spacewalk truss',
+        'spacewalk Hubble servicing',
+        'Hubble servicing mission astronaut',
+        'Bruce McCandless Manned Maneuvering Unit',
+        'Manned Maneuvering Unit untethered',
+        'SAFER spacewalk untethered',
+        'Ed White spacewalk Gemini 4',
+        'Gemini 12 Aldrin spacewalk',
+        'Apollo 9 Schweickart EVA',
+        'Skylab spacewalk',
+        'STS-41B EVA',
+        'STS-51A satellite retrieval',
+        'STS-49 Intelsat spacewalk',
+        'STS-61 EVA Hubble',
+        'STS-125 spacewalk',
+        'STS-116 spacewalk',
+        'STS-118 spacewalk',
+        'STS-120 solar array repair',
+        'STS-134 spacewalk',
+        'STS-135 spacewalk',
+        'extravehicular activity Expedition',
+        'spacewalk Alpha Magnetic Spectrometer',
+        'spacewalk roll out solar array installation',
+        'spacewalk battery upgrade',
+        'spacewalk Quest airlock exterior',
+        'all-woman spacewalk',
+        'spacewalk sunrise',
+        'spacewalk night',
+        'spacewalk Kibo',
+        'spacewalk Columbus',
+        'astronaut Apollo lunar surface EVA',
+        'Apollo 17 astronaut lunar surface',
+        'Apollo 16 astronaut lunar surface',
+        'Apollo 15 astronaut lunar rover',
+        'Apollo 11 Aldrin lunar surface',
+        'Apollo 12 astronaut lunar surface',
+        'NASA spacewalkers thumbs up',
+        'spacewalker pictured during spacewalk to install',
+        'astronaut pictured tethered to the International Space Station spacewalk',
+        'spacewalkers work on the Starboard truss',
+        'spacewalker rides Canadarm2 robotic arm',
+        'Expedition 63 spacewalk',
+        'Expedition 65 spacewalk',
+        'Expedition 66 spacewalk',
+        'Expedition 68 spacewalk',
+        'Expedition 69 spacewalk',
+        'Expedition 70 spacewalk',
+        'Expedition 72 spacewalk',
+    ], []),
+    "flags": ("The flag in space", [
+        'Apollo 11 flag',
+        'Apollo 11 Aldrin flag',
+        'Apollo 12 flag',
+        'Apollo 14 flag',
+        'Apollo 15 flag salute',
+        'Apollo 16 flag salute',
+        'Apollo 17 flag',
+        'Apollo 17 flag Earth',
+        'flag on the Moon',
+        'United States flag lunar surface',
+        'American flag lunar module',
+        'American flag International Space Station',
+        'American flag cupola',
+        'American flag spacewalk',
+        'United States flag spacewalk',
+        'flag spacesuit Earth',
+        'American flag space shuttle orbit',
+        'space shuttle payload bay flag',
+        'flag Earth window station',
+        'flag Crew Dragon',
+        'flag Orion spacecraft',
+        'STS-135 flag station',
+        'flag floats station',
+        'stars and stripes space',
+        'Old Glory space',
+        'flag space shuttle launch',
+        'flag Saturn V',
+        'flag Artemis I launch',
+        'flag launch pad rocket',
+        'flag Moon Earth',
+        'American Flag',
+        'flag cupola',
+        'U.S. flag in Cupola window',
+        'American flag floating Cupola',
+        'United States flag floats window',
+        'flag left by STS-135',
+        'Fourth of July station flag',
+        'flag Apollo 15 Irwin salutes',
+        'flag Apollo 16 Young salutes',
+        'flag Apollo 17 Schmitt Earth',
+        'flag Apollo 17 Cernan',
+        'deployed United States flag lunar surface',
+        'flag lunar module Apollo 14',
+        'flag Starliner window',
+        'flag space shuttle payload bay Earth',
+    ], []),
 }
 
+# Human spaceflight: spacecraft, the station, people outside. These keep
+# hardware and astronauts and only reject ground events and art. `require`
+# is a word the title, keywords or description must contain.
+HUMAN_SPACEFLIGHT: dict[str, list[str]] = {
+    "spacecraft": [],
+    "iss": ["station"],
+    "spacewalks": ["spacewalk", "spacewalks", "spacewalker", "eva", "extravehicular", "lunar surface", "maneuvering unit"],
+    "flags": ["flag", "flags"],
+}
+# Images the owner asked for by id: always proposed, ahead of the searches.
+PINNED: dict[str, list[str]] = {
+    "spacecraft": ["iss067e188939"],
+    "spacewalks": ["iss063e053998"],
+    "flags": [
+        "iss068e056648", "iss068e061306", "iss061e027847", "iss065e155985", "iss045e105414", "iss044e000292",
+        "iss059e021014", "as11-40-5874", "as16-113-18342", "as14-66-9233",
+    ],
+}
+HUMAN_EXCLUDE_TERMS = [
+    "portrait", "ceremony", "visit", "visits", "briefing", "press", "conference", "administrator", "employee",
+    "training", "neutral buoyancy", "mission control", "workers", "award", "interview", "clean room", "test stand",
+    "mockup", "artist's concept", "artist concept", "illustration", "rendering", "infographic", "chart", "diagram",
+    "animation", "simulator", "museum", "exhibit", "replica", "model", "students", "school",
+]
+HUMAN_EXCLUDE_RES = [(t, re.compile(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])")) for t in HUMAN_EXCLUDE_TERMS]
+HUMAN_TITLE_ONLY_TERMS = [
+    "festival", "patch", "group photo", "update", "map", "airventure", "mission patch", "concept", "concepts",
+    "event", "celebration", "creative photography", "annotated", "labeled", "crew portrait", "official portrait",
+]
+HUMAN_TITLE_ONLY_RES = [(t, re.compile(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])")) for t in HUMAN_TITLE_ONLY_TERMS]
 
-# Owner scope: natural scenery only. Reject people, hardware, events, art.
+
+def human_excluded_by(item: dict, require: list[str]) -> str | None:
+    text = item["filter_text"].lower().replace("\u2019", "'")
+    for t, rx in HUMAN_EXCLUDE_RES:
+        if rx.search(text):
+            return t
+    title = item["title"].lower()
+    for t, rx in HUMAN_TITLE_ONLY_RES:
+        if rx.search(title):
+            return t
+    full = f"{text} {item['description'].lower()}"
+    if require and not any(re.search(r"(?<![a-z])" + re.escape(t) + r"(?![a-z])", full) for t in require):
+        return "(not about " + require[0] + ")"
+    return None
+
+
+CAPTION_LEAD = re.compile(r"^.*?(?:-{2,}|\u2014|\u2013)\s*")
+CAPTION_ID = re.compile(r"^\(?[A-Za-z]{1,5}[-_ ]?\d[\w-]*\)?\s*(?:\([^)]*\))?\s*")
+
+
+def title_from_caption(description: str) -> str | None:
+    """A title for an image whose own title is only its id: the first
+    sentence of its caption, without the id and date it opens with."""
+    text = " ".join(description.split())
+    head = text[:160]
+    if "---" in head or "\u2014" in head or " -- " in head:
+        text = CAPTION_LEAD.sub("", text, count=1)
+    text = CAPTION_ID.sub("", text, count=1).strip()
+    m = re.search(r"(?<=[a-z0-9\)])[.;](?:\s|$)", text)
+    first = (text[: m.start()] if m else text).strip()
+    if len(first) < 12:
+        return None
+    first = first.rstrip(".")
+    if len(first) > 90:
+        first = first[:89].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
+    return first[0].upper() + first[1:]
+
+
+# Scenery categories: natural scenery only. Reject people, hardware, events,
+# art. (The human-spaceflight categories above have their own, looser rules.)
 EXCLUDE_TERMS = [
     "astronaut", "cosmonaut", "crew", "crewmember", "portrait", "ceremony", "visit", "visits", "briefing",
     "press", "conference", "administrator", "engineer", "technician", "employee", "team", "training",
@@ -674,6 +954,7 @@ def items_from(resp: dict) -> list[dict]:
                 "rights": rights_of(credit),
                 "orig": orig.get("href"),
                 "filter_text": " ".join([d.get("title") or "", " ".join(d.get("keywords") or [])]),
+                "description": d.get("description") or "",
                 "aurora": "aurora" in " ".join([d.get("description") or "", " ".join(d.get("keywords") or [])]).lower(),
                 "thumb": thumb["href"] if thumb else None,
                 "score": round(min(score(w, h, tw, th) for tw, th in TARGETS), 1),
@@ -688,18 +969,22 @@ PHOTO_CATEGORIES = {"earth", "aurora_night"}
 PER_QUERY = 2  # best results kept per seed query
 
 
-def propose(delay: float) -> dict[str, list[dict]]:
+def propose(delay: float, only: set[str] | None = None) -> dict[str, list[dict]]:
     proposed: dict[str, list[dict]] = {}
     for cat_id, (name, queries, albums) in CATEGORIES.items():
+        if only is not None and cat_id not in only:
+            continue
+        human = HUMAN_SPACEFLIGHT.get(cat_id)
         min_bpp = 0.2 if cat_id in PHOTO_CATEGORIES else 0.05
         kept: list[dict] = []
         taken: set[str] = set()
         prefix_count: dict[str, int] = {}
         filtered: dict[str, int] = {}
         rejected = deduped = 0
-        for q in queries:
-            qs = urllib.parse.urlencode({"q": q, "media_type": "image", "page": 1, "page_size": 40})
-            resp = get(f"{API}/search?{qs}")
+        searches = [({"nasa_id": i}, True) for i in PINNED.get(cat_id, [])]
+        searches += [({"q": q, "media_type": "image", "page": 1, "page_size": 40}, False) for q in queries]
+        for params, pinned in searches:
+            resp = get(f"{API}/search?{urllib.parse.urlencode(params)}")
             time.sleep(delay)
             if "reason" in resp:
                 continue
@@ -709,10 +994,15 @@ def propose(delay: float) -> dict[str, list[dict]]:
                     break
                 if item["nasa_id"] in taken:
                     continue
-                if not big_enough(item["width"], item["height"]) or item["score"] < MIN_SCORE:
+                if pinned:
+                    item["pinned"] = True
+                elif not big_enough(item["width"], item["height"]) or item["score"] < MIN_SCORE:
                     continue
-                hit = excluded_by(item["filter_text"]) or title_excluded_by(item["title"])
-                if hit:
+                if human is not None:
+                    hit = human_excluded_by(item, human)
+                else:
+                    hit = excluded_by(item["filter_text"]) or title_excluded_by(item["title"])
+                if hit and not pinned:
                     filtered[hit] = filtered.get(hit, 0) + 1
                     continue
                 renamed = False
@@ -725,6 +1015,10 @@ def propose(delay: float) -> dict[str, list[dict]]:
                             if item["aurora"]
                             else "Earth at night from the International Space Station"
                         ), True
+                if human is not None and (ISS_ID.match(item["title"]) or ID_TITLE.match(item["title"])):
+                    caption = title_from_caption(item["description"])
+                    if caption:
+                        item["title"] = caption
                 if not renamed and ID_TITLE.match(item["title"]):
                     filtered["(id-like title)"] = filtered.get("(id-like title)", 0) + 1
                     continue
@@ -735,19 +1029,20 @@ def propose(delay: float) -> dict[str, list[dict]]:
                         continue
                 n = head_size(item["orig"]) if item.get("orig") else None
                 time.sleep(delay)
-                if n is None or n / (item["width"] * item["height"]) < min_bpp:
+                if n is None or (not pinned and n / (item["width"] * item["height"]) < min_bpp):
                     rejected += 1
                     continue
                 item["bytes"] = n
                 item.pop("filter_text", None)
                 item.pop("aurora", None)
+                item.pop("description", None)
                 taken.add(item["nasa_id"])
                 if not renamed:
                     key = item["title"][:40].lower()
                     prefix_count[key] = prefix_count.get(key, 0) + 1
                 kept.append(item)
                 got += 1
-        kept.sort(key=lambda i: (-i["score"], i["nasa_id"]))
+        kept.sort(key=lambda i: (not i.pop("pinned", False), -i["score"], i["nasa_id"]))
         proposed[cat_id] = kept
         REJECTED[cat_id] = rejected
         print(f"  {cat_id} content-filter rejections: {dict(sorted(filtered.items(), key=lambda kv: -kv[1]))}", file=sys.stderr)
@@ -789,25 +1084,45 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--delay", type=float, default=0.4, help="seconds between requests")
     ap.add_argument("--accept-all", action="store_true", help="write catalogue.json without review")
-    ap.add_argument("--merge", type=Path, help="decisions.json: {\"accept\": [nasa_id, ...]}")
+    ap.add_argument("--merge", type=Path, help="decisions.json: {\"accept\": [nasa_id, ...], "
+                    "\"titles\": {nasa_id: better title, ...}} (titles optional)")
+    ap.add_argument("--only", help="comma-separated category ids: propose just these, and on --merge or "
+                    "--accept-all add or replace just these in catalogue.json, leaving the rest as they are")
     args = ap.parse_args()
 
     current = HERE / "catalogue.json"
     version = (json.loads(current.read_text())["version"] + 1) if current.exists() else 1
 
+    only = {c.strip() for c in args.only.split(",") if c.strip()} if args.only else None
+    if only and (unknown := only - set(CATEGORIES)):
+        sys.exit(f"unknown categories: {', '.join(sorted(unknown))}")
+
+    def write(proposed: dict[str, list[dict]], accepted: set[str] | None) -> None:
+        new = build(proposed, accepted, version)
+        if only:
+            # Keep every other category exactly as published.
+            cats = [c for c in json.loads(current.read_text())["categories"] if c["id"] not in only]
+            new["categories"] = cats + [c for c in new["categories"] if c["id"] in only]
+        # Same layout as the published file, so the diff shows only what changed.
+        current.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+
     if args.merge:
         proposed = json.loads((HERE / "proposed.json").read_text())
-        accepted = set(json.loads(args.merge.read_text())["accept"])
-        current.write_text(json.dumps(build(proposed, accepted, version), indent=1) + "\n")
+        decisions = json.loads(args.merge.read_text())
+        titles = decisions.get("titles", {})
+        for items in proposed.values():
+            for i in items:
+                i["title"] = titles.get(i["nasa_id"], i["title"])
+        write(proposed, set(decisions["accept"]))
         print(f"wrote catalogue.json v{version}; now run: just sign-catalogue", file=sys.stderr)
         return
 
-    proposed = propose(args.delay)
+    proposed = propose(args.delay, only)
     (HERE / "proposed.json").write_text(json.dumps(proposed, indent=1) + "\n")
     write_review(proposed)
     print("wrote proposed.json and review.html", file=sys.stderr)
     if args.accept_all:
-        current.write_text(json.dumps(build(proposed, None, version), indent=1) + "\n")
+        write(proposed, None)
         print(f"wrote catalogue.json v{version} (unreviewed); now run: just sign-catalogue", file=sys.stderr)
 
 

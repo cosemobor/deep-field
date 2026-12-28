@@ -99,7 +99,7 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
     match fetch_signed_catalogue(http).await {
         Some((text, cat)) => {
             let _ = store::write_atomic(&path, text.as_bytes());
-            with_picks(cat, store)
+            with_picks(newest(cat), store)
         }
         None => cached_catalogue(store),
     }
@@ -141,11 +141,23 @@ pub fn cached_catalogue(store: &Store) -> Catalogue {
     let cat = std::fs::read_to_string(store.catalogue_path())
         .ok()
         .and_then(|t| Catalogue::parse(&t).ok())
+        .map(newest)
         .unwrap_or_else(|| {
             tracing::info!("using the built-in catalogue");
             Catalogue::embedded()
         });
     with_picks(cat, store)
+}
+
+/// A downloaded catalogue counts only if it is at least as new as the one
+/// built into this version of the app (a new build can be ahead of GitHub).
+fn newest(downloaded: Catalogue) -> Catalogue {
+    let built_in = Catalogue::embedded();
+    if built_in.version > downloaded.version {
+        built_in
+    } else {
+        downloaded
+    }
 }
 
 /// Download (or reuse) a candidate's original and check it is a usable image.
@@ -176,4 +188,22 @@ pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready
         path,
         dims: dims.tuple(),
     })
+}
+
+#[cfg(test)]
+mod catalogue_tests {
+    use super::*;
+
+    #[test]
+    fn an_older_downloaded_catalogue_loses_to_the_built_in_one() {
+        let built_in = Catalogue::embedded();
+        let mut old = built_in.clone();
+        old.version -= 1;
+        old.categories.truncate(1);
+        assert_eq!(newest(old).categories.len(), built_in.categories.len());
+        let mut new = built_in.clone();
+        new.version += 1;
+        new.categories.truncate(1);
+        assert_eq!(newest(new).categories.len(), 1);
+    }
 }

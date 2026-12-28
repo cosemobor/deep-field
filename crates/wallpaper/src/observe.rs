@@ -1,5 +1,6 @@
 //! System events: waking from sleep and screens being added, removed or
-//! rearranged (both trigger a fresh check), and switching desktops (Spaces),
+//! rearranged (both trigger a fresh check, which also puts our image back if
+//! macOS swapped in its own), and switching desktops (Spaces),
 //! which only refreshes what the menu says is showing. Wallpapers are never
 //! re-applied on a Space switch; see PROJECT_BRIEF.md.
 

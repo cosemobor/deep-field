@@ -49,7 +49,13 @@ pub(crate) enum Cmd {
     Wake,
     /// Screens were added, removed or rearranged: check once they settle.
     Screens,
-    /// Switched desktop (Space): update what the menu says is showing.
+    /// A check after a system event: also put our image back on any screen
+    /// macOS reset to its own picture.
+    Restore,
+    /// The first check after a screen change: put our image back regardless.
+    Reapply,
+    /// Switched desktop (Space): update what the menu says is showing, and
+    /// put our image on this desktop if it shows something else.
     Refresh,
 }
 
@@ -380,16 +386,28 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
     };
     let setter = MainThreadSetter { app: app.clone() };
     refresh_now_showing(&app, &setter, None);
-    let mut cmd = Some(Cmd::Tick); // check right away at launch
-    // A check due soon after a system event.
-    let mut soon: Option<Instant> = None;
+    let mut cmd = Some(Cmd::Restore); // check right away at launch
+    // Checks due soon after a system event. macOS can swap the wallpaper for
+    // its own a while after a monitor change, so look more than once.
+    let mut checks: Vec<(Instant, Cmd)> = Vec::new();
     loop {
         match cmd.take() {
-            Some(Cmd::Wake) => soon = Some(Instant::now() + Duration::from_secs(5)),
-            Some(Cmd::Screens) => soon = Some(Instant::now() + Duration::from_millis(1500)),
+            Some(Cmd::Wake) => {
+                tracing::info!("woke up; checking the wallpaper");
+                // A screen change just before the wake still gets its re-apply.
+                let reapply = checks.iter().any(|(_, c)| matches!(c, Cmd::Reapply));
+                checks = plan(&WAKE_CHECKS, reapply);
+            }
+            Some(Cmd::Screens) => {
+                tracing::info!("screens changed; checking the wallpaper");
+                checks = plan(&SCREEN_CHECKS, true);
+            }
             Some(Cmd::Refresh) => {
                 refresh_now_showing(&app, &setter, None);
                 window::desktop_changed(&app);
+                if checks.is_empty() {
+                    checks = plan(&SPACE_CHECKS, false);
+                }
             }
             Some(c) => run_once(&app, &engine, &setter, c),
             None => {}
@@ -398,18 +416,45 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
         // Wait for a menu action, a pending system check or the next minute.
         let secs = 60 - u64::from(Local::now().second()).min(59);
         let mut wait = Duration::from_secs(secs);
-        if let Some(t) = soon {
+        if let Some((t, _)) = checks.first() {
             wait = wait.min(t.saturating_duration_since(Instant::now()));
         }
         cmd = match rx.recv_timeout(wait) {
             Ok(c) => Some(c),
             Err(RecvTimeoutError::Timeout) => {
-                soon = None;
-                Some(Cmd::Tick)
+                let now = Instant::now();
+                let due = checks.iter().position(|(t, _)| *t > now);
+                let due: Vec<_> = checks.drain(..due.unwrap_or(checks.len())).collect();
+                Some(due.into_iter().next().map_or(Cmd::Tick, |(_, c)| c))
             }
             Err(RecvTimeoutError::Disconnected) => return,
         };
     }
+}
+
+/// Seconds after a wake (once the network is likely back), a screen change
+/// (once the screens settle) and a switch of desktop at which to check the
+/// wallpaper.
+const WAKE_CHECKS: [f32; 2] = [5.0, 20.0];
+const SCREEN_CHECKS: [f32; 4] = [1.5, 6.0, 20.0, 45.0];
+const SPACE_CHECKS: [f32; 1] = [0.7];
+
+/// The checks to run after a system event. After a screen change the first
+/// one puts our image back without asking macOS what it shows.
+fn plan(after: &[f32], reapply_first: bool) -> Vec<(Instant, Cmd)> {
+    let now = Instant::now();
+    after
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let cmd = if i == 0 && reapply_first {
+                Cmd::Reapply
+            } else {
+                Cmd::Restore
+            };
+            (now + Duration::from_secs_f32(*s), cmd)
+        })
+        .collect()
 }
 
 /// Handle one Tick/Next/Random.
@@ -439,6 +484,8 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
                 .unwrap_or_else(|| Utc::now().timestamp_nanos_opt().unwrap_or_default() as u64);
             (Request::Manual(Manual::Random { seed }), true)
         }
+        Cmd::Restore => (Request::Restore, false),
+        Cmd::Reapply => (Request::Reapply, false),
         _ => (Request::Scheduled, false),
     };
     set_busy(app, busy);
@@ -633,6 +680,18 @@ mod tests {
         ] {
             assert_eq!(from_id::<MonitorMode>(&enum_id(&m)), Some(m));
         }
+    }
+
+    #[test]
+    fn only_the_first_check_after_a_screen_change_reapplies() {
+        let p = plan(&SCREEN_CHECKS, true);
+        assert!(matches!(p[0].1, Cmd::Reapply));
+        assert!(p[1..].iter().all(|(_, c)| matches!(c, Cmd::Restore)));
+        assert!(
+            plan(&WAKE_CHECKS, false)
+                .iter()
+                .all(|(_, c)| matches!(c, Cmd::Restore))
+        );
     }
 
     #[test]

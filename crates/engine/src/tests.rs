@@ -512,3 +512,91 @@ fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
     assert_eq!(scaling, Scaling::Fill);
     assert_eq!(imaging::probe(&path).unwrap().tuple(), (3456, 2234));
 }
+
+/// macOS puts its own picture back (as it does when a monitor is unplugged
+/// or plugged in), without the layout looking any different to us.
+fn macos_resets(s: &FakeSetter, l: &Layout) {
+    for m in &l.monitors {
+        s.set.borrow_mut().push((
+            m.id.clone(),
+            PathBuf::from("/System/Library/Desktop Pictures/Default.heic"),
+            Scaling::Fill,
+        ));
+    }
+}
+
+#[test]
+fn restore_puts_our_image_back_after_macos_resets_a_screen() {
+    for frequency in [Frequency::Daily, Frequency::Off] {
+        let (d, e) = engine();
+        let l = laptop();
+        let s = FakeSetter::new(l.clone());
+        let settings = Settings {
+            frequency,
+            queue_depth: 0,
+            ..Settings::default()
+        };
+        e.store().save_settings(&settings).unwrap();
+        let r = ready(d.path(), "BIG", 3600, 2400);
+        show(&e, &s, &l, &settings, &r);
+
+        // Still ours: nothing to do.
+        let before = s.set.borrow().len();
+        match e.run(&s, Request::Restore, &Options::default()).unwrap() {
+            Outcome::Skipped(_) => {}
+            o => panic!("{frequency:?}: {o:?}"),
+        }
+        assert_eq!(s.set.borrow().len(), before);
+
+        // Same screens, same slot, but macOS swapped the picture. A plain
+        // heartbeat doesn't notice; a restore puts the same image back.
+        macos_resets(&s, &l);
+        match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
+            Outcome::Skipped(_) => {}
+            o => panic!("{frequency:?}: {o:?}"),
+        }
+        match e.run(&s, Request::Restore, &Options::default()).unwrap() {
+            Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
+            o => panic!("{frequency:?}: {o:?}"),
+        }
+        assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+    }
+}
+
+#[test]
+fn restore_does_nothing_before_the_first_wallpaper() {
+    let (_d, e) = engine();
+    let s = FakeSetter::new(laptop());
+    let settings = Settings {
+        frequency: Frequency::Off,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    match e.run(&s, Request::Restore, &Options::default()).unwrap() {
+        Outcome::Skipped(why) => assert!(why.contains("off")),
+        o => panic!("{o:?}"),
+    }
+    assert!(s.set.borrow().is_empty());
+}
+
+#[test]
+fn reapply_sets_our_image_again_even_when_macos_says_it_is_showing() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let settings = Settings {
+        frequency: Frequency::Off,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    let r = ready(d.path(), "BIG", 3600, 2400);
+    show(&e, &s, &l, &settings, &r);
+    let before = s.set.borrow().len();
+    match e.run(&s, Request::Reapply, &Options::default()).unwrap() {
+        Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
+        o => panic!("{o:?}"),
+    }
+    assert!(s.set.borrow().len() > before);
+    assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+}

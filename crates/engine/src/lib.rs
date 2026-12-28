@@ -36,6 +36,13 @@ pub use state::{Manual, State};
 pub enum Request {
     /// A heartbeat: apply only if something changed.
     Scheduled,
+    /// After a wake or a screen change: like `Scheduled`, but also puts our
+    /// image back on any screen macOS reset to its own picture (it does that
+    /// when a monitor is unplugged or plugged in), even with updates off.
+    Restore,
+    /// Right after a screen change: like `Restore`, but puts our image back
+    /// without asking macOS what it shows (its answer can be stale then).
+    Reapply,
     /// Re-apply the current slot now, clearing any manual choice.
     Now,
     /// A manual choice that holds until the next slot.
@@ -230,26 +237,31 @@ impl Engine {
         // Next and Random never re-show what is on screen at the press.
         let mut avoid: Vec<String> = Vec::new();
         match &req {
-            Request::Scheduled => {
-                if slot.is_none() {
-                    return Ok(Outcome::Skipped("automatic changes are off".into()));
-                }
-                if let Some(f) = &st.failure
-                    && f.next_at > now
-                {
-                    return Ok(Outcome::Deferred(format!(
-                        "{} (retrying at {})",
-                        f.reason,
-                        f.next_at.with_timezone(&chrono::Local).format("%H:%M")
-                    )));
+            Request::Scheduled | Request::Restore | Request::Reapply => {
+                let reset = st.applied.is_some()
+                    && (req == Request::Reapply
+                        || (req == Request::Restore && self.was_reset(setter, &layout)));
+                if !reset {
+                    if slot.is_none() {
+                        return Ok(Outcome::Skipped("automatic changes are off".into()));
+                    }
+                    if let Some(f) = &st.failure
+                        && f.next_at > now
+                    {
+                        return Ok(Outcome::Deferred(format!(
+                            "{} (retrying at {})",
+                            f.reason,
+                            f.next_at.with_timezone(&chrono::Local).format("%H:%M")
+                        )));
+                    }
                 }
                 if let Some(a) = &st.applied {
                     // A frequency change keeps today's image; the new
                     // schedule starts at its next change.
                     let freq_changed = a.frequency.is_some_and(|f| f != settings.frequency);
-                    let slot_changed = a.slot != slot_id && !freq_changed;
+                    let slot_changed = slot.is_some() && a.slot != slot_id && !freq_changed;
                     let changed = a.settings_fp != sfp || a.layout_fp != lfp;
-                    if !slot_changed && !changed {
+                    if !slot_changed && !changed && !reset {
                         if freq_changed {
                             st.applied = Some(state::Applied {
                                 slot: slot_id.clone(),
@@ -261,9 +273,13 @@ impl Engine {
                         return Ok(Outcome::Skipped("already up to date".into()));
                     }
                     if !slot_changed {
-                        // Settings or screens changed: keep what is showing
-                        // where it still works.
-                        tracing::info!("settings or screens changed; re-applying");
+                        // Settings or screens changed, or macOS reset a
+                        // screen: keep what was showing where it still works.
+                        if reset {
+                            tracing::info!("putting our wallpaper back");
+                        } else {
+                            tracing::info!("settings or screens changed; re-applying");
+                        }
                         keep_current = true;
                     }
                 }
@@ -309,7 +325,12 @@ impl Engine {
             Ok(c) => c,
             Err(e) => {
                 let reason = format!("{e:#}");
-                if !opts.dry_run && req == Request::Scheduled {
+                if !opts.dry_run
+                    && matches!(
+                        req,
+                        Request::Scheduled | Request::Restore | Request::Reapply
+                    )
+                {
                     let attempts = st.failure.as_ref().map_or(0, |f| f.attempts) + 1;
                     let mut wait = state::backoff(attempts);
                     if let Some(SourceError::RateLimited { retry_after_secs }) =
@@ -860,6 +881,16 @@ impl Engine {
                 })
             })
             .collect()
+    }
+
+    /// Whether any screen shows something we never set (macOS's own picture
+    /// after a monitor change, typically).
+    fn was_reset(&self, setter: &dyn WallpaperSetter, layout: &Layout) -> bool {
+        let history = self.store.history().unwrap_or_default();
+        layout.monitors.iter().any(|m| {
+            let current: Vec<PathBuf> = setter.current(&m.id).ok().flatten().into_iter().collect();
+            images_showing(&history, &current).is_empty()
+        })
     }
 
     /// A small preview for History (best effort; once per image).

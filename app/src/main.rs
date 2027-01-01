@@ -20,9 +20,11 @@ use display::{Layout, MonitorId};
 use engine::{Engine, Manual, Options, Outcome, Request, State};
 use scheduler::Frequency;
 use store::Store;
+#[cfg(target_os = "macos")]
+use tauri::ActivationPolicy;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
-use tauri::{ActivationPolicy, AppHandle, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Manager, RunEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
@@ -46,8 +48,10 @@ pub(crate) enum Cmd {
         reply: mpsc::Sender<Result<(), String>>,
     },
     /// The Mac woke: check once the network is likely back.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Wake,
     /// Screens were added, removed or rearranged: check once they settle.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Screens,
     /// A check after a system event: also put our image back on any screen
     /// macOS reset to its own picture.
@@ -56,6 +60,7 @@ pub(crate) enum Cmd {
     Reapply,
     /// Switched desktop (Space): update what the menu says is showing, and
     /// put our image on this desktop if it shows something else.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Refresh,
 }
 
@@ -155,6 +160,7 @@ fn main() {
             .expect("valid response")
         })
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
             app.set_activation_policy(ActivationPolicy::Accessory);
             if misplaced {
                 window::open_move(app.handle());
@@ -393,20 +399,18 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
     loop {
         match cmd.take() {
             Some(Cmd::Wake) => {
-                tracing::info!("woke up; checking the wallpaper");
-                // A screen change just before the wake still gets its re-apply.
-                let reapply = checks.iter().any(|(_, c)| matches!(c, Cmd::Reapply));
-                checks = plan(&WAKE_CHECKS, reapply);
+                tracing::info!("wake or unlock; checking the wallpaper");
+                merge_checks(&mut checks, plan(WAKE_CHECKS));
             }
             Some(Cmd::Screens) => {
                 tracing::info!("screens changed; checking the wallpaper");
-                checks = plan(&SCREEN_CHECKS, true);
+                merge_checks(&mut checks, plan(SCREEN_CHECKS));
             }
             Some(Cmd::Refresh) => {
                 refresh_now_showing(&app, &setter, None);
                 window::desktop_changed(&app);
                 if checks.is_empty() {
-                    checks = plan(&SPACE_CHECKS, false);
+                    merge_checks(&mut checks, plan(SPACE_CHECKS));
                 }
             }
             Some(c) => run_once(&app, &engine, &setter, c),
@@ -425,39 +429,81 @@ fn worker(app: AppHandle, rx: Receiver<Cmd>) {
                 let now = Instant::now();
                 let due = checks.iter().position(|(t, _)| *t > now);
                 let due: Vec<_> = checks.drain(..due.unwrap_or(checks.len())).collect();
-                Some(due.into_iter().next().map_or(Cmd::Tick, |(_, c)| c))
+                Some(pick_due(due))
             }
             Err(RecvTimeoutError::Disconnected) => return,
         };
     }
 }
 
-/// Seconds after a wake (once the network is likely back), a screen change
-/// (once the screens settle) and a switch of desktop at which to check the
-/// wallpaper.
-const WAKE_CHECKS: [f32; 2] = [5.0, 20.0];
-const SCREEN_CHECKS: [f32; 4] = [1.5, 6.0, 20.0, 45.0];
-const SPACE_CHECKS: [f32; 1] = [0.7];
+/// `(delay_seconds, force_reapply)` checks after system events.
+///
+/// External monitors (especially USB-C / DisplayPort ultrawides) can take
+/// several seconds to finish negotiating, and macOS WallpaperAgent can reset
+/// the desktop several seconds *after* the display event while reporting a
+/// stale URL. Two forced re-applies (using fresh hardlink paths) followed by
+/// read-back checks catch both immediate and delayed resets.
+const WAKE_CHECKS: &[(f32, bool)] = &[(1.5, true), (7.0, false), (25.0, false)];
+const SCREEN_CHECKS: &[(f32, bool)] = &[
+    (1.0, true),
+    (4.5, true),
+    (12.0, false),
+    (30.0, false),
+    (60.0, false),
+];
+const SPACE_CHECKS: &[(f32, bool)] = &[(0.5, false), (2.5, false)];
 
-/// The checks to run after a system event. After a screen change the first
-/// one puts our image back without asking macOS what it shows.
-fn plan(after: &[f32], reapply_first: bool) -> Vec<(Instant, Cmd)> {
-    let now = Instant::now();
-    after
+/// Minimum spacing between merged checks; closer events coalesce, keeping
+/// `Reapply` over `Restore`.
+const CHECK_COALESCE: Duration = Duration::from_millis(750);
+
+fn plan(schedule: &[(f32, bool)]) -> Vec<(Instant, Cmd)> {
+    plan_from(Instant::now(), schedule)
+}
+
+fn plan_from(now: Instant, schedule: &[(f32, bool)]) -> Vec<(Instant, Cmd)> {
+    schedule
         .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let cmd = if i == 0 && reapply_first {
-                Cmd::Reapply
-            } else {
-                Cmd::Restore
-            };
-            (now + Duration::from_secs_f32(*s), cmd)
+        .map(|&(secs, reapply)| {
+            let cmd = if reapply { Cmd::Reapply } else { Cmd::Restore };
+            (now + Duration::from_secs_f32(secs), cmd)
         })
         .collect()
 }
 
-/// Handle one Tick/Next/Random.
+/// Merge new checks into an existing schedule without dropping pending
+/// re-applies or longer follow-up checks.
+fn merge_checks(existing: &mut Vec<(Instant, Cmd)>, incoming: Vec<(Instant, Cmd)>) {
+    existing.extend(incoming);
+    existing.sort_by_key(|(t, _)| *t);
+    let mut merged: Vec<(Instant, Cmd)> = Vec::with_capacity(existing.len());
+    for (t, c) in existing.drain(..) {
+        if let Some((last_t, last_c)) = merged.last_mut()
+            && t.saturating_duration_since(*last_t) <= CHECK_COALESCE
+        {
+            if matches!(c, Cmd::Reapply) {
+                *last_c = Cmd::Reapply;
+            }
+            continue;
+        }
+        merged.push((t, c));
+    }
+    *existing = merged;
+}
+
+/// Choose the strongest command from due checks (or `Cmd::Tick` when none were due).
+fn pick_due(due: Vec<(Instant, Cmd)>) -> Cmd {
+    if due.is_empty() {
+        return Cmd::Tick;
+    }
+    if due.iter().any(|(_, c)| matches!(c, Cmd::Reapply)) {
+        Cmd::Reapply
+    } else {
+        Cmd::Restore
+    }
+}
+
+/// Handle one Tick/Next/Random/Restore/Reapply.
 fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cmd) {
     let state = app.state::<AppState>();
     let mut reply = None;
@@ -486,6 +532,7 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
         }
         Cmd::Restore => (Request::Restore, false),
         Cmd::Reapply => (Request::Reapply, false),
+        Cmd::Tick if engine.needs_safety_restore(setter) => (Request::Restore, false),
         _ => (Request::Scheduled, false),
     };
     set_busy(app, busy);
@@ -529,16 +576,21 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
 #[cfg(not(target_os = "macos"))]
 fn observe_system(_app: &AppHandle) {}
 
-/// Wake and screen changes nudge the worker (main thread only).
+/// Wake, unlock and screen changes nudge the worker (main thread only).
 #[cfg(target_os = "macos")]
 fn observe_system(app: &AppHandle) {
-    let tx = app.state::<AppState>().tx.lock().unwrap().clone();
+    let tx = Mutex::new(app.state::<AppState>().tx.lock().unwrap().clone());
     let r = wallpaper::observe::observe(move |e| {
-        let _ = tx.send(match e {
-            wallpaper::observe::SystemEvent::Wake => Cmd::Wake,
+        let cmd = match e {
+            wallpaper::observe::SystemEvent::Wake
+            | wallpaper::observe::SystemEvent::ScreensWake
+            | wallpaper::observe::SystemEvent::SessionActive => Cmd::Wake,
             wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
             wallpaper::observe::SystemEvent::SpaceChanged => Cmd::Refresh,
-        });
+        };
+        if let Ok(sender) = tx.lock() {
+            let _ = sender.send(cmd);
+        }
     });
     if let Err(e) = r {
         tracing::warn!("cannot watch for wake and screen changes: {e}");
@@ -683,15 +735,41 @@ mod tests {
     }
 
     #[test]
-    fn only_the_first_check_after_a_screen_change_reapplies() {
-        let p = plan(&SCREEN_CHECKS, true);
-        assert!(matches!(p[0].1, Cmd::Reapply));
-        assert!(p[1..].iter().all(|(_, c)| matches!(c, Cmd::Restore)));
-        assert!(
-            plan(&WAKE_CHECKS, false)
-                .iter()
-                .all(|(_, c)| matches!(c, Cmd::Restore))
+    fn screen_and_wake_plans_reapply_and_merge_without_dropping_reapply() {
+        let t0 = Instant::now();
+        let screen = plan_from(t0, SCREEN_CHECKS);
+        assert!(matches!(screen[0].1, Cmd::Reapply));
+        assert!(matches!(screen[1].1, Cmd::Reapply));
+        assert!(screen[2..].iter().all(|(_, c)| matches!(c, Cmd::Restore)));
+
+        let wake = plan_from(t0, WAKE_CHECKS);
+        assert!(matches!(wake[0].1, Cmd::Reapply));
+        assert!(wake[1..].iter().all(|(_, c)| matches!(c, Cmd::Restore)));
+
+        // Merging a wake shortly after a screen change preserves pending
+        // re-applies and the longer 60s screen follow-up check.
+        let mut checks = screen;
+        merge_checks(
+            &mut checks,
+            plan_from(t0 + Duration::from_millis(200), WAKE_CHECKS),
         );
+        assert!(matches!(checks[0].1, Cmd::Reapply));
+        assert!(checks.last().unwrap().0 >= t0 + Duration::from_secs(60));
+
+        // Coalescing a Restore and Reapply at the same instant keeps Reapply.
+        let mut duo = vec![(t0, Cmd::Restore)];
+        merge_checks(
+            &mut duo,
+            vec![(t0 + Duration::from_millis(100), Cmd::Reapply)],
+        );
+        assert_eq!(duo.len(), 1);
+        assert!(matches!(duo[0].1, Cmd::Reapply));
+
+        assert!(matches!(pick_due(vec![]), Cmd::Tick));
+        assert!(matches!(
+            pick_due(vec![(t0, Cmd::Restore), (t0, Cmd::Reapply)]),
+            Cmd::Reapply
+        ));
     }
 
     #[test]

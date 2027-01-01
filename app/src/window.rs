@@ -5,9 +5,11 @@
 //! shortcuts work; on close it returns to menu-bar only.
 
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "macos")]
+use tauri::ActivationPolicy;
 use tauri::{
-    ActivationPolicy, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 use crate::AppState;

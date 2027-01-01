@@ -1,11 +1,11 @@
 # Deep Field
 
-Desktop wallpapers from NASA imagery (unofficial). A small, free Mac menu-bar app that puts NASA's space and Earth imagery on your desktop: nebulae, galaxies, planets, the Sun, Earth from orbit, aurora, Mars and Moon landscapes, and spacecraft, the International Space Station, spacewalks and the flag in space.
+Desktop wallpapers from NASA imagery (unofficial). A small, free Mac menu-bar app that puts NASA's space and Earth imagery on your desktop: nebulae, galaxies, planets, the Sun, Earth from orbit, aurora, Mars and Moon landscapes, plus spacecraft, the International Space Station, astronauts & spacewalks, the flag in space, and rockets & launches.
 
 - **Daily, every 3 hours, hourly or manual.** By default it shows NASA's Image of the Day.
 - **Sharp on your screen.** It only picks images that fill each screen without being enlarged, from a 14" MacBook Pro up to 5K, 6K and super-ultrawide monitors.
 - **Several screens.** Show the same image on every screen, a different one on each, or one image across all of them.
-- **Stays put.** When you unplug or plug in a monitor and macOS swaps in its own wallpaper, Deep Field puts yours back.
+- **Stays put.** When you unplug or plug in a monitor, wake your Mac or unlock it and macOS swaps in its own wallpaper, Deep Field puts yours back.
 - **Next and Random** in the menu bar, with the title and credit of what's showing.
 - **Light.** Written in Rust. It has no account, ads or tracking.
 

@@ -611,7 +611,7 @@ CATEGORIES: dict[str, tuple[str, list[str], list[str]]] = {
         'Canadarm2 robotic arm pictured above Earth',
         'station main solar arrays pictured aurora',
     ], []),
-    "spacewalks": ("Spacewalks", [
+    "spacewalks": ("Astronauts & spacewalks", [
         'spacewalk',
         'spacewalk Earth background',
         'spacewalk Earth limb',
@@ -716,6 +716,22 @@ CATEGORIES: dict[str, tuple[str, list[str], list[str]]] = {
         'flag Starliner window',
         'flag space shuttle payload bay Earth',
     ], []),
+    "launches": ("Rockets & launches", [
+        'Artemis II launch pad sunset',
+        'Artemis II liftoff Pad 39B',
+        'Artemis I night launch Pad 39B',
+        'Space Launch System rollout launch pad',
+        'Falcon Heavy liftoff Kennedy Space Center',
+        'Falcon Heavy night launch',
+        'Falcon 9 night launch streak',
+        'Falcon 9 Crew Dragon Pad 39A night',
+        'Firefly Blue Ghost night launch',
+        'Space Shuttle Endeavour liftoff',
+        'Space Shuttle Atlantis liftoff',
+        'Space Shuttle Discovery launch',
+        'Saturn V Apollo liftoff',
+        'Atlas V night launch',
+    ], []),
 }
 
 # Human spaceflight: spacecraft, the station, people outside. These keep
@@ -726,14 +742,51 @@ HUMAN_SPACEFLIGHT: dict[str, list[str]] = {
     "iss": ["station"],
     "spacewalks": ["spacewalk", "spacewalks", "spacewalker", "eva", "extravehicular", "lunar surface", "maneuvering unit"],
     "flags": ["flag", "flags"],
+    "launches": ["launch", "liftoff", "rocket", "sls", "artemis", "falcon", "shuttle", "saturn", "pad"],
 }
-# Images the owner asked for by id: always proposed, ahead of the searches.
+# Images curated by id (including classic Apollo/Gemini/Shuttle/MMU scans whose
+# /search results omit width/height): always proposed, ahead of the searches.
 PINNED: dict[str, list[str]] = {
-    "spacecraft": ["iss067e188939"],
-    "spacewalks": ["iss063e053998"],
+    "spacecraft": [
+        "iss067e188939",
+        "as11-44-6634", "as11-44-6581", "as17-145-22254", "as09-20-3064",
+        "sl4-143-4706", "sts061-93-031", "s31-76-039", "sts064-90-031",
+        "art001e002132", "art001e000672", "art001e000667",
+        "iss072e369825", "iss074e0000129", "iss071e414590_stk", "iss072e709711",
+    ],
+    "iss": [
+        "iss071e264174", "iss071e418742", "iss072e010164", "iss072e188529",
+        "iss072e843309", "iss073e0035898", "iss073e0384743", "iss074e0037338",
+        "iss074e0319988",
+    ],
+    "spacewalks": [
+        "iss063e053998",
+        "as11-40-5903", "s84-27017", "S84-27031", "s65-30431",
+        "sts061-65-015", "as12-49-7278", "as15-86-11603", "as17-140-21497",
+        "iss073e0988184", "iss073e0988292", "iss072e575553", "iss072e595522",
+        "iss073e0010607", "iss071e581520", "iss071e581260_alt", "iss061e066267",
+    ],
     "flags": [
-        "iss068e056648", "iss068e061306", "iss061e027847", "iss065e155985", "iss045e105414", "iss044e000292",
-        "iss059e021014", "as11-40-5874", "as16-113-18342", "as14-66-9233",
+        "iss068e056648", "iss068e061306", "iss061e027847", "iss065e155985",
+        "iss045e105414", "iss044e000292", "iss059e021014", "as11-40-5874",
+        "as16-113-18342", "as14-66-9233",
+        "AS17-134-20384", "as17-134-20466", "as15-88-11866", "as15-88-11863",
+        "as16-113-18339", "as11-40-5875", "as14-66-09325", "as14-66-09277",
+        "iss044e000305", "s08-49-1722", "iss072e518423", "s65-30433",
+        "KSC-20180206-PH_FWM02_0166", "KSC-20200917-PH-JBS01_0015",
+    ],
+    "launches": [
+        "Artemis II at the pad anamorphic 01282026_3",
+        "KSC-20250115-PH-CSH01_0001", "KSC-20250115-PH-FMX01_0004",
+        "KSC-20250226-PH-CSH01_0002", "NHQ202210010006",
+        "SLS_MAF_20260401_ArtemisII-Launch-epb_003",
+        "SLS_MAF_20260401_ArtemisIILaunch_07",
+        "KSC-04012026-Artemis II_Launch-1",
+        "Artemis II at the pad sunset 01282026_14",
+        "STS100-S-008", "KSC-20221116-PH-ILW01_0023",
+        "SLS-4201_KSC SLS Roll Out Beauty Shot Photo_8 NOT CROPPED",
+        "KSC-20190625-PH_CSH01_0010", "KSC-20180206-PH_FWM02_0166",
+        "sts071-s-003", "sts068-s-037",
     ],
 }
 HUMAN_EXCLUDE_TERMS = [
@@ -928,7 +981,90 @@ def rights_of(credit: str) -> str:
     return "nasa_public_domain" if nasa_only else "third_party"
 
 
-def items_from(resp: dict) -> list[dict]:
+def _jpeg_dims(url: str) -> tuple[int, int] | None:
+    """Read width/height from a JPEG header using a small range request."""
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    url = urllib.parse.quote(url, safe=":/?&=%~")
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=0-131071"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            buf = r.read(131072)
+    except Exception:
+        return None
+    if len(buf) < 4 or buf[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(buf):
+        if buf[i] != 0xFF:
+            i += 1
+            continue
+        while i < len(buf) and buf[i] == 0xFF:
+            i += 1
+        if i >= len(buf):
+            break
+        marker = buf[i]
+        i += 1
+        if marker in (0xD8, 0xD9, 0x01) or 0xD0 <= marker <= 0xD7:
+            continue
+        if i + 2 > len(buf):
+            break
+        seg_len = int.from_bytes(buf[i : i + 2], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if i + 7 <= len(buf):
+                h = int.from_bytes(buf[i + 3 : i + 5], "big")
+                w = int.from_bytes(buf[i + 5 : i + 7], "big")
+                if w > 0 and h > 0:
+                    return (w, h)
+            break
+        i += seg_len
+    return None
+
+
+def lookup_asset_and_dims(nasa_id: str, delay: float) -> tuple[str | None, int | None, int | None]:
+    """Fallback for classic NASA scans whose /search entry omits width/height."""
+    enc = urllib.parse.quote(nasa_id, safe="")
+    assets = get(f"{API}/asset/{enc}")
+    time.sleep(delay)
+    urls = [u.get("href", "") for u in assets.get("collection", {}).get("items", [])]
+    orig = None
+    for suffix in ("~orig", "~large"):
+        for u in urls:
+            p = urllib.parse.urlparse(u).path.lower()
+            stem = p.rsplit(".", 1)[0] if "." in p else p
+            if stem.endswith(suffix) and not p.endswith(".json"):
+                orig = u
+                break
+        if orig:
+            break
+    meta_ptr = get(f"{API}/metadata/{enc}")
+    time.sleep(delay)
+    w = h = None
+    loc = meta_ptr.get("location")
+    if loc:
+        if loc.startswith("http://"):
+            loc = "https://" + loc[len("http://"):]
+        try:
+            meta = get(urllib.parse.quote(loc, safe=":/?&=%~"))
+            time.sleep(delay)
+            w = meta.get("File:ImageWidth")
+            h = meta.get("File:ImageHeight")
+            if (not w or not h) and isinstance(meta.get("Composite:ImageSize"), str):
+                parts = re.split(r"[x ]+", meta["Composite:ImageSize"].strip())
+                if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+                    w, h = int(parts[0]), int(parts[1])
+            elif w and h:
+                w, h = int(w), int(h)
+        except Exception:
+            w = h = None
+    if (not w or not h) and orig:
+        dims = _jpeg_dims(orig)
+        if dims:
+            w, h = dims
+    return orig, w, h
+
+
+def items_from(resp: dict, *, probe_missing: bool = False, delay: float = 0.0) -> list[dict]:
     out = []
     for it in resp.get("collection", {}).get("items", []):
         if not it.get("data"):
@@ -936,11 +1072,18 @@ def items_from(resp: dict) -> list[dict]:
         d = it["data"][0]
         orig = next((l for l in it.get("links", []) if l.get("rel") == "canonical"), None)
         thumb = next((l for l in it.get("links", []) if l.get("rel") == "preview"), None)
-        if not orig or not orig.get("width") or not orig.get("height"):
-            continue
         if d.get("media_type", "image") != "image":
             continue
-        w, h = int(orig["width"]), int(orig["height"])
+        orig_href = orig.get("href") if orig else None
+        w = int(orig["width"]) if orig and orig.get("width") else None
+        h = int(orig["height"]) if orig and orig.get("height") else None
+        if (not orig_href or not w or not h) and probe_missing:
+            fb_orig, fb_w, fb_h = lookup_asset_and_dims(d["nasa_id"], delay)
+            orig_href = orig_href or fb_orig
+            w = w or fb_w
+            h = h or fb_h
+        if not orig_href or not w or not h:
+            continue
         credit = credit_of(d)
         if has_own_licence(credit):
             continue
@@ -952,7 +1095,7 @@ def items_from(resp: dict) -> list[dict]:
                 "width": w,
                 "height": h,
                 "rights": rights_of(credit),
-                "orig": orig.get("href"),
+                "orig": orig_href,
                 "filter_text": " ".join([d.get("title") or "", " ".join(d.get("keywords") or [])]),
                 "description": d.get("description") or "",
                 "aurora": "aurora" in " ".join([d.get("description") or "", " ".join(d.get("keywords") or [])]).lower(),
@@ -989,7 +1132,7 @@ def propose(delay: float, only: set[str] | None = None) -> dict[str, list[dict]]
             if "reason" in resp:
                 continue
             got = 0
-            for item in items_from(resp):
+            for item in items_from(resp, probe_missing=pinned, delay=delay):
                 if got >= PER_QUERY:
                     break
                 if item["nasa_id"] in taken:

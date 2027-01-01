@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 7,
-  "generated": "2026-12-27",
+  "version": 8,
+  "generated": "2027-01-01",
   "categories": [
     {
       "id": "galaxies_nebulae",
@@ -1379,6 +1379,150 @@
           "bytes": 2175909
         },
         {
+          "nasa_id": "iss072e369825",
+          "title": "SpaceX Dragon cargo craft undocking above Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 13422293
+        },
+        {
+          "nasa_id": "iss074e0000129",
+          "title": "Soyuz MS-27 departing the space station above Earth",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 5680038
+        },
+        {
+          "nasa_id": "iss071e414590_stk",
+          "title": "Docked spacecraft beneath orbital star trails",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 5131001
+        },
+        {
+          "nasa_id": "iss072e709711",
+          "title": "Docked spacecraft silhouetted against the aurora borealis",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 6898180
+        },
+        {
+          "nasa_id": "iss067e035177",
+          "title": "SpaceX Dragon approaching above Earth's blue limb",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2565525
+        },
+        {
+          "nasa_id": "as11-44-6634",
+          "title": "Apollo 11: Lunar Module Eagle ascending over the Moon with Earthrise",
+          "credit": "NASA/JSC",
+          "width": 4132,
+          "height": 4132,
+          "rights": "nasa_public_domain",
+          "bytes": 2898818
+        },
+        {
+          "nasa_id": "as11-44-6581",
+          "title": "Apollo 11: Lunar Module Eagle flying over the Moon",
+          "credit": "NASA/JSC",
+          "width": 4066,
+          "height": 4066,
+          "rights": "nasa_public_domain",
+          "bytes": 4267109
+        },
+        {
+          "nasa_id": "as17-145-22254",
+          "title": "Apollo 17: Command and Service Module America in lunar orbit",
+          "credit": "NASA/JSC",
+          "width": 4096,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 3287649
+        },
+        {
+          "nasa_id": "as09-20-3064",
+          "title": "Apollo 9: Dave Scott stands in the Command Module hatch above Earth",
+          "credit": "NASA/JSC",
+          "width": 4034,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 3417631
+        },
+        {
+          "nasa_id": "sl4-143-4706",
+          "title": "Skylab space station orbiting above Earth",
+          "credit": "NASA/JSC",
+          "width": 3856,
+          "height": 3870,
+          "rights": "nasa_public_domain",
+          "bytes": 2217279
+        },
+        {
+          "nasa_id": "sts061-93-031",
+          "title": "Hubble Space Telescope approaching Space Shuttle Endeavour",
+          "credit": "NASA/JSC",
+          "width": 4506,
+          "height": 4536,
+          "rights": "nasa_public_domain",
+          "bytes": 2870393
+        },
+        {
+          "nasa_id": "s31-76-039",
+          "title": "Hubble Space Telescope drifting free above Earth after deployment",
+          "credit": "NASA/JSC",
+          "width": 4158,
+          "height": 4182,
+          "rights": "nasa_public_domain",
+          "bytes": 3546109
+        },
+        {
+          "nasa_id": "sts064-90-031",
+          "title": "Space Shuttle Discovery's open payload bay above Earth",
+          "credit": "NASA/JSC",
+          "width": 4191,
+          "height": 4191,
+          "rights": "nasa_public_domain",
+          "bytes": 2356563
+        },
+        {
+          "nasa_id": "art001e002132",
+          "title": "Artemis I: Orion spacecraft approaching the Moon",
+          "credit": "NASA/JSC",
+          "width": 4000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 1171869
+        },
+        {
+          "nasa_id": "art001e000672",
+          "title": "Artemis I: Orion spacecraft with Earth and Moon beyond",
+          "credit": "NASA/JSC",
+          "width": 4000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 782941
+        },
+        {
+          "nasa_id": "art001e000667",
+          "title": "Artemis I: Orion solar array with Earth in the distance",
+          "credit": "NASA/JSC",
+          "width": 4000,
+          "height": 3000,
+          "rights": "nasa_public_domain",
+          "bytes": 796053
+        },
+        {
           "nasa_id": "iss065e281806",
           "title": "SpaceX Crew Dragon Endeavour docked to the space station",
           "credit": "NASA/JSC",
@@ -1568,42 +1712,6 @@
           "bytes": 5363770
         },
         {
-          "nasa_id": "iss020e021316",
-          "title": "Space shuttle Endeavour seen from the space station",
-          "credit": "NASA/JSC",
-          "width": 6080,
-          "height": 4160,
-          "rights": "nasa_public_domain",
-          "bytes": 4358144
-        },
-        {
-          "nasa_id": "iss021e029818",
-          "title": "Space shuttle Atlantis approaching the space station",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1404309
-        },
-        {
-          "nasa_id": "s125e011768",
-          "title": "Hubble Space Telescope released from space shuttle Atlantis",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1430399
-        },
-        {
-          "nasa_id": "s131e005956",
-          "title": "External tank after separating from space shuttle Discovery",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1282760
-        },
-        {
           "nasa_id": "as09-21-3183",
           "title": "Apollo 9 lunar module Spider in Earth orbit",
           "credit": "NASA/JSC",
@@ -1653,6 +1761,132 @@
           "height": 2768,
           "rights": "nasa_public_domain",
           "bytes": 2628955
+        },
+        {
+          "nasa_id": "iss071e264174",
+          "title": "The Milky Way behind SpaceX Dragon Endeavour",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 12966820
+        },
+        {
+          "nasa_id": "iss071e418742",
+          "title": "The Magellanic Clouds behind a station solar array",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 27595961
+        },
+        {
+          "nasa_id": "iss072e010164",
+          "title": "Golden orbital sunrise on Canadarm2 and the space station",
+          "credit": "Don Pettit",
+          "width": 8256,
+          "height": 5504,
+          "rights": "third_party",
+          "bytes": 9661882
+        },
+        {
+          "nasa_id": "iss072e032723",
+          "title": "Canadarm2 extending above Earth's curved horizon",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 3938262
+        },
+        {
+          "nasa_id": "iss072e188529",
+          "title": "The International Space Station soaring into orbital sunset",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 11032530
+        },
+        {
+          "nasa_id": "iss072e843309",
+          "title": "Station solar arrays above city lights, airglow and stars",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 11669067
+        },
+        {
+          "nasa_id": "iss073e0035898",
+          "title": "Station solar arrays silhouetted against green aurora",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 3585982
+        },
+        {
+          "nasa_id": "iss073e0039722",
+          "title": "Moonlight illuminating the station's main solar arrays",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4789914
+        },
+        {
+          "nasa_id": "iss073e0134504",
+          "title": "City lights of Southeast Asia streaking below the station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 7134289
+        },
+        {
+          "nasa_id": "iss073e0384743",
+          "title": "Red and green aurora glowing beneath station solar arrays",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 11055873
+        },
+        {
+          "nasa_id": "iss073e0507880",
+          "title": "City light trails streaking beneath the station's solar arrays",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4643659
+        },
+        {
+          "nasa_id": "iss073e0741038",
+          "title": "Canadarm2 and the U.S. segment orbiting above Earth",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 17549048
+        },
+        {
+          "nasa_id": "iss074e0037338",
+          "title": "The space station beneath a starry sky and Earth's airglow",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 15664353
+        },
+        {
+          "nasa_id": "iss074e0319988",
+          "title": "Star trails and city lights streaking past the space station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 3548744
         },
         {
           "nasa_id": "iss064e018944",
@@ -1817,60 +2051,6 @@
           "bytes": 12922101
         },
         {
-          "nasa_id": "iss020e005815",
-          "title": "The station's port truss and solar arrays at Earth's horizon",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1468517
-        },
-        {
-          "nasa_id": "iss020e022626",
-          "title": "Space shuttle Endeavour docked to the International Space Station",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1297029
-        },
-        {
-          "nasa_id": "iss026e024414",
-          "title": "Dextre in front of the station's solar arrays",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 2668142
-        },
-        {
-          "nasa_id": "iss026e031247",
-          "title": "The Cupola from outside",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1304923
-        },
-        {
-          "nasa_id": "s132e013215",
-          "title": "The International Space Station after space shuttle Atlantis undocked",
-          "credit": "NASA/JSC",
-          "width": 4288,
-          "height": 2929,
-          "rights": "nasa_public_domain",
-          "bytes": 1372525
-        },
-        {
-          "nasa_id": "s131e009455",
-          "title": "Spacewalkers beside space shuttle Discovery at the station",
-          "credit": "NASA/JSC",
-          "width": 4256,
-          "height": 2913,
-          "rights": "nasa_public_domain",
-          "bytes": 1302395
-        },
-        {
           "nasa_id": "jsc2021e064213_alt",
           "title": "The International Space Station seen from SpaceX Crew Dragon Endeavour",
           "credit": "NASA/JSC",
@@ -1892,7 +2072,7 @@
     },
     {
       "id": "spacewalks",
-      "name": "Spacewalks",
+      "name": "Astronauts & spacewalks",
       "items": [
         {
           "nasa_id": "iss063e053998",
@@ -1902,6 +2082,168 @@
           "height": 3712,
           "rights": "third_party",
           "bytes": 2747745
+        },
+        {
+          "nasa_id": "as11-40-5903",
+          "title": "Apollo 11: Buzz Aldrin on the Moon with Neil Armstrong in his visor",
+          "credit": "NASA/JSC",
+          "width": 5189,
+          "height": 5067,
+          "rights": "nasa_public_domain",
+          "bytes": 3183792
+        },
+        {
+          "nasa_id": "s84-27017",
+          "title": "Bruce McCandless flies untethered above Earth",
+          "credit": "NASA/JSC",
+          "width": 6852,
+          "height": 6904,
+          "rights": "nasa_public_domain",
+          "bytes": 6338724
+        },
+        {
+          "nasa_id": "S84-27031",
+          "title": "Bruce McCandless untethered above Earth's horizon",
+          "credit": "NASA/JSC",
+          "width": 8025,
+          "height": 8025,
+          "rights": "nasa_public_domain",
+          "bytes": 6711323
+        },
+        {
+          "nasa_id": "s65-30431",
+          "title": "Gemini 4: Ed White's first American spacewalk above Earth",
+          "credit": "NASA/JSC",
+          "width": 5449,
+          "height": 5449,
+          "rights": "nasa_public_domain",
+          "bytes": 2927114
+        },
+        {
+          "nasa_id": "iss073e0988184",
+          "title": "Spacewalker framed against Earth's glowing blue limb",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4995180
+        },
+        {
+          "nasa_id": "iss073e0988292",
+          "title": "Spacewalker above Earth's deep blue ocean",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 6964760
+        },
+        {
+          "nasa_id": "iss072e575553",
+          "title": "Butch Wilmore working outside the International Space Station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 7236988
+        },
+        {
+          "nasa_id": "iss072e595522",
+          "title": "Butch Wilmore outside the station beside Canadarm2",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 5585823
+        },
+        {
+          "nasa_id": "iss073e0010607",
+          "title": "Anne McClain and Nichole Ayers on a spacewalk outside the station",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4161688
+        },
+        {
+          "nasa_id": "iss071e581520",
+          "title": "Suni Williams and Tracy Caldwell Dyson gazing at Earth from the Cupola",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4156060
+        },
+        {
+          "nasa_id": "iss071e581260_alt",
+          "title": "Astronaut silhouetted in the Cupola at orbital sunrise",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 4464754
+        },
+        {
+          "nasa_id": "iss058e003901",
+          "title": "David Saint-Jacques photographing Earth from the Cupola",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 2817878
+        },
+        {
+          "nasa_id": "iss061e058522",
+          "title": "Spacewalker suspended above bright blue Earth and clouds",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1747759
+        },
+        {
+          "nasa_id": "iss061e066267",
+          "title": "The space station reflected in a spacewalker's gold visor",
+          "credit": "NASA/JSC",
+          "width": 5568,
+          "height": 3712,
+          "rights": "nasa_public_domain",
+          "bytes": 1619930
+        },
+        {
+          "nasa_id": "sts061-65-015",
+          "title": "Spacewalker servicing the Hubble Space Telescope above Earth",
+          "credit": "NASA/JSC",
+          "width": 4328,
+          "height": 2864,
+          "rights": "nasa_public_domain",
+          "bytes": 1573964
+        },
+        {
+          "nasa_id": "as12-49-7278",
+          "title": "Apollo 12: Alan Bean holding a lunar sample container",
+          "credit": "NASA/JSC",
+          "width": 4095,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 4148662
+        },
+        {
+          "nasa_id": "as15-86-11603",
+          "title": "Apollo 15: James Irwin at the Lunar Rover beneath Hadley Delta",
+          "credit": "NASA/JSC",
+          "width": 4096,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 3518192
+        },
+        {
+          "nasa_id": "as17-140-21497",
+          "title": "Apollo 17: Harrison Schmitt beside the Split Rock boulder",
+          "credit": "NASA/JSC",
+          "width": 4062,
+          "height": 4014,
+          "rights": "nasa_public_domain",
+          "bytes": 3533219
         },
         {
           "nasa_id": "jsc2011e118363",
@@ -1985,15 +2327,6 @@
           "bytes": 2102190
         },
         {
-          "nasa_id": "iss054e022850",
-          "title": "Mark Vande Hei's spacewalk self-portrait",
-          "credit": "NASA/JSC",
-          "width": 5568,
-          "height": 3712,
-          "rights": "nasa_public_domain",
-          "bytes": 2102452
-        },
-        {
           "nasa_id": "iss061e058144",
           "title": "Andrew Morgan at the Starboard-3 truss during a spacewalk",
           "credit": "NASA/JSC",
@@ -2001,15 +2334,6 @@
           "height": 3712,
           "rights": "nasa_public_domain",
           "bytes": 2096361
-        },
-        {
-          "nasa_id": "iss061e064798",
-          "title": "A spacewalker's boot above Earth",
-          "credit": "NASA/JSC",
-          "width": 5568,
-          "height": 3712,
-          "rights": "nasa_public_domain",
-          "bytes": 2572686
         },
         {
           "nasa_id": "iss061e129665",
@@ -2297,15 +2621,6 @@
           "bytes": 4442506
         },
         {
-          "nasa_id": "NHQ202601170085",
-          "title": "Artemis II rollout",
-          "credit": "NASA/Joel Kowsky",
-          "width": 6590,
-          "height": 4690,
-          "rights": "nasa_public_domain",
-          "bytes": 14943370
-        },
-        {
           "nasa_id": "as14-66-09305",
           "title": "Apollo 14: the lunar module and flag in the Sun's glare",
           "credit": "NASA/JSC",
@@ -2313,6 +2628,336 @@
           "height": 3910,
           "rights": "nasa_public_domain",
           "bytes": 2870333
+        },
+        {
+          "nasa_id": "AS17-134-20384",
+          "title": "Apollo 17: Harrison Schmitt beside the U.S. flag with Earth above",
+          "credit": "NASA/JSC",
+          "width": 4145,
+          "height": 4145,
+          "rights": "nasa_public_domain",
+          "bytes": 3024168
+        },
+        {
+          "nasa_id": "as17-134-20466",
+          "title": "Apollo 17: U.S. flag on the Moon beneath a crescent Earth",
+          "credit": "NASA/JSC",
+          "width": 3821,
+          "height": 4096,
+          "rights": "nasa_public_domain",
+          "bytes": 2574063
+        },
+        {
+          "nasa_id": "as15-88-11866",
+          "title": "Apollo 15: James Irwin salutes the U.S. flag at Hadley-Apennine",
+          "credit": "NASA/JSC",
+          "width": 4095,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 4114784
+        },
+        {
+          "nasa_id": "as15-88-11863",
+          "title": "Apollo 15: David Scott salutes the U.S. flag on the Moon",
+          "credit": "NASA/JSC",
+          "width": 3904,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 4568960
+        },
+        {
+          "nasa_id": "as16-113-18339",
+          "title": "Apollo 16: John Young leaps in salute beside the U.S. flag",
+          "credit": "NASA/JSC",
+          "width": 3928,
+          "height": 3928,
+          "rights": "nasa_public_domain",
+          "bytes": 3484331
+        },
+        {
+          "nasa_id": "as11-40-5875",
+          "title": "Apollo 11: Buzz Aldrin salutes the U.S. flag at Tranquility Base",
+          "credit": "NASA/JSC",
+          "width": 3968,
+          "height": 4104,
+          "rights": "nasa_public_domain",
+          "bytes": 2742699
+        },
+        {
+          "nasa_id": "as14-66-09325",
+          "title": "Apollo 14: U.S. flag and Lunar Module Antares on the Moon",
+          "credit": "NASA/JSC",
+          "width": 3920,
+          "height": 3920,
+          "rights": "nasa_public_domain",
+          "bytes": 4080884
+        },
+        {
+          "nasa_id": "as14-66-09277",
+          "title": "Apollo 14: Lunar Module Antares and U.S. flag on the Moon",
+          "credit": "NASA/JSC",
+          "width": 3892,
+          "height": 3892,
+          "rights": "nasa_public_domain",
+          "bytes": 3458211
+        },
+        {
+          "nasa_id": "iss044e000305",
+          "title": "American flag filling the Cupola above Earth",
+          "credit": "NASA/JSC",
+          "width": 4928,
+          "height": 3280,
+          "rights": "nasa_public_domain",
+          "bytes": 1768585
+        },
+        {
+          "nasa_id": "s08-49-1722",
+          "title": "U.S. flag in Space Shuttle Challenger's payload bay in orbit",
+          "credit": "NASA/JSC",
+          "width": 4110,
+          "height": 4110,
+          "rights": "nasa_public_domain",
+          "bytes": 2069783
+        },
+        {
+          "nasa_id": "iss072e518423",
+          "title": "Don Pettit's helmet visor reflection and U.S. flag patch",
+          "credit": "NASA/JSC",
+          "width": 8256,
+          "height": 5504,
+          "rights": "nasa_public_domain",
+          "bytes": 17709635
+        },
+        {
+          "nasa_id": "s65-30433",
+          "title": "Gemini 4: Ed White and the U.S. flag patch above Earth",
+          "credit": "NASA/JSC",
+          "width": 4086,
+          "height": 4092,
+          "rights": "nasa_public_domain",
+          "bytes": 1679064
+        },
+        {
+          "nasa_id": "KSC-20180206-PH_FWM02_0166",
+          "title": "Falcon Heavy lifting off past the Vehicle Assembly Building flag",
+          "credit": "NASA/Frank Michaux",
+          "width": 5472,
+          "height": 3648,
+          "rights": "nasa_public_domain",
+          "bytes": 10304966
+        },
+        {
+          "nasa_id": "KSC-20200917-PH-JBS01_0015",
+          "title": "The American flag on NASA's Vehicle Assembly Building",
+          "credit": "NASA/Ben Smegelsky",
+          "width": 5040,
+          "height": 3360,
+          "rights": "nasa_public_domain",
+          "bytes": 12110364
+        }
+      ]
+    },
+    {
+      "id": "launches",
+      "name": "Rockets & launches",
+      "items": [
+        {
+          "nasa_id": "Artemis II at the pad anamorphic 01282026_3",
+          "title": "Sunset silhouette of Artemis II at Launch Pad 39B",
+          "credit": "NASA/Sam Lott",
+          "width": 10991,
+          "height": 4640,
+          "rights": "nasa_public_domain",
+          "bytes": 5829565
+        },
+        {
+          "nasa_id": "KSC-20250115-PH-CSH01_0001",
+          "title": "Night rocket launch streak over the Atlantic coast",
+          "credit": "NASA/Cory S Huston",
+          "width": 8192,
+          "height": 3296,
+          "rights": "nasa_public_domain",
+          "bytes": 8569755
+        },
+        {
+          "nasa_id": "KSC-20250115-PH-FMX01_0004",
+          "title": "Firefly Blue Ghost night launch arc over water",
+          "credit": "NASA/Frank Michaux",
+          "width": 8192,
+          "height": 5464,
+          "rights": "nasa_public_domain",
+          "bytes": 6749015
+        },
+        {
+          "nasa_id": "KSC-20250115-PH-FMX02_0001",
+          "title": "Firefly Blue Ghost launch streak rising into the night sky",
+          "credit": "NASA/Frank Michaux",
+          "width": 8192,
+          "height": 5464,
+          "rights": "nasa_public_domain",
+          "bytes": 17028988
+        },
+        {
+          "nasa_id": "KSC-20250226-PH-CSH01_0002",
+          "title": "SpaceX Falcon 9 night launch streak over Kennedy Space Center",
+          "credit": "NASA/Cory S Huston",
+          "width": 8121,
+          "height": 5249,
+          "rights": "nasa_public_domain",
+          "bytes": 4479477
+        },
+        {
+          "nasa_id": "KSC-20250226-PH-FMX01_0022",
+          "title": "SpaceX Falcon 9 liftoff at twilight",
+          "credit": "NASA/Frank Michaux",
+          "width": 8031,
+          "height": 4683,
+          "rights": "nasa_public_domain",
+          "bytes": 22494178
+        },
+        {
+          "nasa_id": "NHQ202210010006",
+          "title": "SpaceX Crew-5 Falcon 9 and Dragon on Pad 39A at night",
+          "credit": "NASA/Joel Kowsky",
+          "width": 8256,
+          "height": 4993,
+          "rights": "nasa_public_domain",
+          "bytes": 33898078
+        },
+        {
+          "nasa_id": "SLS_MAF_20260401_ArtemisII-Launch-epb_003",
+          "title": "Artemis II liftoff from Launch Pad 39B",
+          "credit": "NASA/MAF",
+          "width": 7889,
+          "height": 4914,
+          "rights": "nasa_public_domain",
+          "bytes": 20093118
+        },
+        {
+          "nasa_id": "SLS_MAF_20260401_ArtemisIILaunch_07",
+          "title": "Artemis II clearing the launch tower",
+          "credit": "NASA/Michael DeMocker",
+          "width": 7737,
+          "height": 5158,
+          "rights": "nasa_public_domain",
+          "bytes": 15741172
+        },
+        {
+          "nasa_id": "SLS_MAF_20260401_ArtemisIILaunch_11",
+          "title": "Artemis II rising into a clear blue sky",
+          "credit": "NASA/Michael DeMocker",
+          "width": 7569,
+          "height": 5046,
+          "rights": "nasa_public_domain",
+          "bytes": 23065175
+        },
+        {
+          "nasa_id": "KSC-04012026-Artemis II_Launch-1",
+          "title": "Artemis II igniting on Launch Pad 39B",
+          "credit": "NASA/Brandon Hancock",
+          "width": 7008,
+          "height": 4672,
+          "rights": "nasa_public_domain",
+          "bytes": 19430441
+        },
+        {
+          "nasa_id": "KSC-04012026-Artemis II_Launch-5",
+          "title": "Artemis II ascending into deep blue sky",
+          "credit": "NASA/Brandon Hancock",
+          "width": 7008,
+          "height": 4672,
+          "rights": "nasa_public_domain",
+          "bytes": 21348590
+        },
+        {
+          "nasa_id": "Artemis II at the pad sunset 01282026_14",
+          "title": "Golden sunset behind Artemis II on Launch Pad 39B",
+          "credit": "NASA/Sam Lott",
+          "width": 6960,
+          "height": 4640,
+          "rights": "nasa_public_domain",
+          "bytes": 6262097
+        },
+        {
+          "nasa_id": "Artemis II at the pad sunsetting jet in background 01292026_9",
+          "title": "Artemis II standing against a twilight sky",
+          "credit": "NASA/Sam Lott",
+          "width": 6960,
+          "height": 4640,
+          "rights": "nasa_public_domain",
+          "bytes": 5793619
+        },
+        {
+          "nasa_id": "STS100-S-008",
+          "title": "Space Shuttle Endeavour lifting off over the lagoon",
+          "credit": "NASA/JSC",
+          "width": 6872,
+          "height": 6872,
+          "rights": "nasa_public_domain",
+          "bytes": 11308899
+        },
+        {
+          "nasa_id": "KSC-20221116-PH-ILW01_0023",
+          "title": "Artemis I night liftoff illuminating Pad 39B",
+          "credit": "NASA/Isaac Watson",
+          "width": 6154,
+          "height": 4108,
+          "rights": "nasa_public_domain",
+          "bytes": 16912980
+        },
+        {
+          "nasa_id": "SLS-4201_KSC SLS Roll Out Beauty Shot Photo_8 NOT CROPPED",
+          "title": "Space Launch System standing at the launch pad",
+          "credit": "NASA/ Sam Lott",
+          "width": 6000,
+          "height": 4000,
+          "rights": "nasa_public_domain",
+          "bytes": 20006080
+        },
+        {
+          "nasa_id": "KSC-20190625-PH_CSH01_0010",
+          "title": "SpaceX Falcon Heavy night liftoff",
+          "credit": "NASA/Cory Huston",
+          "width": 5760,
+          "height": 3840,
+          "rights": "nasa_public_domain",
+          "bytes": 11741123
+        },
+        {
+          "nasa_id": "KSC-20190625-PH_CSH01_0016",
+          "title": "SpaceX Falcon Heavy clearing the tower at night",
+          "credit": "NASA/Cory Huston",
+          "width": 5760,
+          "height": 3840,
+          "rights": "nasa_public_domain",
+          "bytes": 10214847
+        },
+        {
+          "nasa_id": "KSC-20180206-PH_FWM02_0166",
+          "title": "Falcon Heavy lifting off past the Vehicle Assembly Building",
+          "credit": "NASA/Frank Michaux",
+          "width": 5472,
+          "height": 3648,
+          "rights": "nasa_public_domain",
+          "bytes": 10304966
+        },
+        {
+          "nasa_id": "sts071-s-003",
+          "title": "Space Shuttle Atlantis liftoff (STS-71)",
+          "credit": "NASA/JSC",
+          "width": 4119,
+          "height": 4144,
+          "rights": "nasa_public_domain",
+          "bytes": 3012703
+        },
+        {
+          "nasa_id": "sts068-s-037",
+          "title": "Space Shuttle Endeavour liftoff (STS-68)",
+          "credit": "NASA/JSC",
+          "width": 4082,
+          "height": 4095,
+          "rights": "nasa_public_domain",
+          "bytes": 2639478
         }
       ]
     }

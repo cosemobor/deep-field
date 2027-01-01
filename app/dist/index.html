@@ -225,7 +225,7 @@
   <nav aria-label="Sections">
     <div class="brand">Deep Field</div>
     <h3 id="collHead">Collection</h3>
-    <button class="nav-item" data-view="collection" data-cat="">All scenery <span class="count" id="allCount"></span></button>
+    <button class="nav-item" data-view="collection" data-cat="">All images <span class="count" id="allCount"></span></button>
     <div id="cats" role="group" aria-labelledby="collHead"></div>
 
     <h3>Automatic</h3>
@@ -610,7 +610,7 @@
   // ---------- grid: collection and search ----------
 
   function loadCollection() {
-    const name = category ? (categories.find((c) => c.id === category)?.name ?? "Collection") : "All scenery";
+    const name = category ? (categories.find((c) => c.id === category)?.name ?? "Collection") : "All images";
     $("gridTitle").textContent = name;
     const gen = ++generation;
     invoke("library_collection", { category, screens: sharpFilterSizes() }).then((r) => {

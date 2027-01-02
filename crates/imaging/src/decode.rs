@@ -66,17 +66,33 @@ pub fn decode_scaled(path: &Path, max_long_side: u32) -> Result<RgbImage, Imagin
 
 /// Shrink a requested long side so the decoded image stays within
 /// [`MAX_DECODED_MEGAPIXELS`] (very wide or tall sources could otherwise ask
-/// for gigabytes).
+/// for gigabytes). Accounts for the 1-pixel short-side floor on extreme aspect
+/// ratios.
 pub fn capped_long_side(src: Dimensions, max_long_side: u32) -> u32 {
     let long = f64::from(src.long_side().max(1));
+    let short = f64::from(src.width.min(src.height).max(1));
     let target = f64::from(max_long_side.min(src.long_side()).max(1));
-    let area = f64::from(src.width) * f64::from(src.height);
-    let decoded = area * (target / long).powi(2);
     let cap = (MAX_DECODED_MEGAPIXELS * 1_000_000) as f64;
-    if decoded <= cap {
+    let scaled_short = (short * target / long).max(1.0);
+    if target * scaled_short <= cap {
         return target as u32;
     }
-    ((long * (cap / area).sqrt()).floor() as u32).max(1)
+    let area = long * short;
+    let by_area = (long * (cap / area).sqrt()).floor();
+    let by_floor = cap.floor();
+    (by_area.min(by_floor) as u32).max(1)
+}
+
+/// Drop the padding byte from an RGBX buffer in place so callers never hold a
+/// second full-resolution RGB buffer alongside RGBX.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn compact_rgbx_in_place(buf: &mut Vec<u8>) {
+    let pixels = buf.len() / 4;
+    for i in 0..pixels {
+        buf.copy_within(i * 4..i * 4 + 3, i * 3);
+    }
+    buf.truncate(pixels * 3);
+    buf.shrink_to_fit();
 }
 
 /// How large to decode a source so every target can be rendered sharply:
@@ -197,20 +213,29 @@ mod mac {
     }
 
     /// Draw a CGImage into an sRGB 8-bit RGBX bitmap (colour-managed by
-    /// CoreGraphics) and drop the padding byte.
+    /// CoreGraphics) and drop the padding byte in place.
     fn to_srgb_rgb8(cg: &CGImage) -> Result<RgbImage, ImagingError> {
         let w = CGImage::width(Some(cg));
         let h = CGImage::height(Some(cg));
-        if w == 0 || h == 0 {
+        let (Ok(w32), Ok(h32)) = (u32::try_from(w), u32::try_from(h)) else {
+            return Err(ImagingError::TooLarge(
+                w.min(u32::MAX as usize) as u32,
+                h.min(u32::MAX as usize) as u32,
+            ));
+        };
+        if w32 == 0 || h32 == 0 {
             return Err(ImagingError::Decode("empty image".into()));
+        }
+        if u64::from(w32) * u64::from(h32) > super::MAX_DECODED_MEGAPIXELS * 1_000_000 {
+            return Err(ImagingError::TooLarge(w32, h32));
         }
         let len = w
             .checked_mul(h)
             .and_then(|n| n.checked_mul(4))
-            .ok_or(ImagingError::TooLarge(w as u32, h as u32))?;
+            .ok_or(ImagingError::TooLarge(w32, h32))?;
         let mut rgbx = Vec::new();
         rgbx.try_reserve_exact(len)
-            .map_err(|_| ImagingError::TooLarge(w as u32, h as u32))?;
+            .map_err(|_| ImagingError::TooLarge(w32, h32))?;
         rgbx.resize(len, 0);
         // SAFETY: static colour space name.
         let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))
@@ -233,11 +258,8 @@ mod mac {
         CGContext::draw_image(Some(&ctx), rect, Some(cg));
         drop(ctx);
 
-        let mut rgb = Vec::with_capacity(w * h * 3);
-        for px in rgbx.as_chunks::<4>().0 {
-            rgb.extend_from_slice(&px[..3]);
-        }
-        RgbImage::from_raw(w as u32, h as u32, rgb)
+        super::compact_rgbx_in_place(&mut rgbx);
+        RgbImage::from_raw(w32, h32, rgbx)
             .ok_or_else(|| ImagingError::Decode("buffer size mismatch".into()))
     }
 }
@@ -251,6 +273,11 @@ mod portable {
     use super::Dimensions;
     use crate::ImagingError;
 
+    /// Upper bound for a single decoded buffer in the portable fallback path.
+    /// Checked explicitly before `DynamicImage::from_decoder` because `image`
+    /// 0.25's `into_decoder()` bypasses `Limits::max_alloc` reservation.
+    pub(super) const MAX_PORTABLE_DECODE_BYTES: u64 = 1024 * 1024 * 1024;
+
     fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::File>>, ImagingError> {
         let mut r = ImageReader::open(path)
             .map_err(|e| ImagingError::Decode(e.to_string()))?
@@ -259,7 +286,7 @@ mod portable {
         let mut limits = Limits::default();
         limits.max_image_width = Some(40_000);
         limits.max_image_height = Some(40_000);
-        limits.max_alloc = Some(2 * 1024 * 1024 * 1024);
+        limits.max_alloc = Some(MAX_PORTABLE_DECODE_BYTES);
         r.limits(limits);
         Ok(r)
     }
@@ -294,6 +321,10 @@ mod portable {
         let mut dec = reader(path)?
             .into_decoder()
             .map_err(|e| ImagingError::Decode(e.to_string()))?;
+        let (w, h) = dec.dimensions();
+        if dec.total_bytes() > MAX_PORTABLE_DECODE_BYTES {
+            return Err(ImagingError::TooLarge(w, h));
+        }
         let orientation = dec
             .orientation()
             .unwrap_or(image::metadata::Orientation::NoTransforms);
@@ -324,13 +355,27 @@ mod tests {
 
     #[test]
     fn decode_size_is_capped_for_extreme_shapes() {
+        let cap = (MAX_DECODED_MEGAPIXELS * 1_000_000) as f64;
         let wide = Dimensions {
             width: 200_000,
             height: 5_000,
         };
         let long = capped_long_side(wide, u32::MAX);
-        let decoded = f64::from(long) * f64::from(long) * 5_000.0 / 200_000.0;
-        assert!(decoded <= (MAX_DECODED_MEGAPIXELS * 1_000_000) as f64);
+        let decoded = f64::from(long) * (f64::from(long) * 5_000.0 / 200_000.0).max(1.0);
+        assert!(decoded <= cap);
+
+        // Extreme 1-pixel-tall ribbon: short side cannot shrink below 1 px.
+        let ribbon = Dimensions {
+            width: 1_000_000_000,
+            height: 1,
+        };
+        let ribbon_long = capped_long_side(ribbon, u32::MAX);
+        assert_eq!(ribbon_long, (MAX_DECODED_MEGAPIXELS * 1_000_000) as u32);
+        assert_eq!(
+            capped_long_side(ribbon, 200_000_000),
+            (MAX_DECODED_MEGAPIXELS * 1_000_000) as u32
+        );
+
         // Ordinary photos are untouched.
         let photo = Dimensions {
             width: 8256,
@@ -338,6 +383,13 @@ mod tests {
         };
         assert_eq!(capped_long_side(photo, 6016), 6016);
         assert_eq!(capped_long_side(photo, 99_999), 8256);
+    }
+
+    #[test]
+    fn rgbx_compacts_to_rgb_in_place() {
+        let mut buf = vec![1, 2, 3, 255, 4, 5, 6, 0, 7, 8, 9, 128];
+        compact_rgbx_in_place(&mut buf);
+        assert_eq!(buf, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
     }
 
     #[test]

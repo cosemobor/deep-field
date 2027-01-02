@@ -335,15 +335,13 @@ impl Engine {
                     )
                 {
                     let attempts = st.failure.as_ref().map_or(0, |f| f.attempts) + 1;
-                    let mut wait = state::backoff(attempts);
-                    if let Some(SourceError::RateLimited { retry_after_secs }) =
-                        e.downcast_ref::<SourceError>()
-                    {
-                        wait = wait.max(chrono::Duration::seconds(*retry_after_secs as i64));
-                    }
+                    let wait = retry_wait(attempts, e.downcast_ref::<SourceError>());
+                    let next_at = now
+                        .checked_add_signed(wait)
+                        .unwrap_or_else(|| now + chrono::Duration::hours(24));
                     st.failure = Some(state::Failure {
                         attempts,
-                        next_at: now + wait,
+                        next_at,
                         reason: reason.clone(),
                     });
                     st.save(&self.store)?;
@@ -1299,6 +1297,20 @@ pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
 
 pub fn short(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
+}
+
+/// Compute the retry delay after a failure, clamping any server-supplied
+/// `Retry-After` to [`sources::http::MAX_RETRY_AFTER_SECS`] so an oversized
+/// header can neither panic `chrono` nor lock out scheduled updates.
+pub(crate) fn retry_wait(attempts: u32, source_err: Option<&SourceError>) -> chrono::Duration {
+    let mut wait = state::backoff(attempts);
+    if let Some(SourceError::RateLimited { retry_after_secs }) = source_err {
+        let clamped = (*retry_after_secs).min(sources::http::MAX_RETRY_AFTER_SECS);
+        if let Some(d) = chrono::Duration::try_seconds(clamped as i64) {
+            wait = wait.max(d);
+        }
+    }
+    wait
 }
 
 #[cfg(test)]

@@ -44,13 +44,16 @@ pub async fn library_candidate(
     dims: Option<(u32, u32)>,
     kind: SourceKind,
 ) -> Result<Candidate, SourceError> {
-    let assets = image_library::parse_assets(
-        &http
-            .get_text(
-                &Url::parse(&format!("{}/asset/{nasa_id}", image_library::API)).expect("valid"),
-            )
-            .await?,
-    )?;
+    if !validate::valid_nasa_id(nasa_id) {
+        return Err(SourceError::Rejected("invalid NASA image id".into()));
+    }
+    let mut asset_url = Url::parse(image_library::API).expect("valid");
+    asset_url
+        .path_segments_mut()
+        .expect("valid")
+        .push("asset")
+        .push(nasa_id);
+    let assets = image_library::parse_assets(&http.get_text(&asset_url).await?)?;
     let image_url = assets
         .best()
         .cloned()
@@ -98,8 +101,19 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
     let _ = std::fs::write(&marker, b"");
     match fetch_signed_catalogue(http).await {
         Some((text, cat)) => {
-            let _ = store::write_atomic(&path, text.as_bytes());
-            with_picks(newest(cat), store)
+            let cached = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|t| Catalogue::parse(&t).ok());
+            let (chosen, should_save) = adopt_catalogue(cat, cached);
+            if should_save {
+                let _ = store::write_atomic(&path, text.as_bytes());
+            } else {
+                tracing::warn!(
+                    "ignoring older downloaded catalogue (floor is v{})",
+                    chosen.version
+                );
+            }
+            with_picks(chosen, store)
         }
         None => cached_catalogue(store),
     }
@@ -149,6 +163,21 @@ pub fn cached_catalogue(store: &Store) -> Catalogue {
     with_picks(cat, store)
 }
 
+/// Decide whether a freshly downloaded (and signature-verified) catalogue
+/// should replace the cached copy on disk. Never rolls back below either the
+/// built-in version or an already-cached newer version.
+fn adopt_catalogue(downloaded: Catalogue, cached: Option<Catalogue>) -> (Catalogue, bool) {
+    let floor = cached.as_ref().map_or(Catalogue::embedded().version, |c| {
+        c.version.max(Catalogue::embedded().version)
+    });
+    if downloaded.version >= floor {
+        (downloaded, true)
+    } else {
+        let fallback = cached.map(newest).unwrap_or_else(Catalogue::embedded);
+        (fallback, false)
+    }
+}
+
 /// A downloaded catalogue counts only if it is at least as new as the one
 /// built into this version of the app (a new build can be ahead of GitHub).
 fn newest(downloaded: Catalogue) -> Catalogue {
@@ -182,6 +211,15 @@ pub async fn download(http: &Http, store: &Store, c: &Candidate) -> Result<Ready
         let _ = std::fs::remove_file(&path);
         return Err(anyhow!(e));
     }
+    if u64::from(dims.width) * u64::from(dims.height)
+        > imaging::decode::MAX_SOURCE_MEGAPIXELS * 1_000_000
+    {
+        let _ = std::fs::remove_file(&path);
+        return Err(anyhow!(imaging::ImagingError::TooLarge(
+            dims.width,
+            dims.height
+        )));
+    }
     Ok(Ready {
         id: c.id.clone(),
         credit: c.credit.clone(),
@@ -205,5 +243,40 @@ mod catalogue_tests {
         new.version += 1;
         new.categories.truncate(1);
         assert_eq!(newest(new).categories.len(), 1);
+    }
+
+    #[test]
+    fn catalogue_never_rolls_back_below_cached_or_embedded() {
+        let built_in = Catalogue::embedded();
+        let mut older_than_embedded = built_in.clone();
+        older_than_embedded.version = built_in.version.saturating_sub(1);
+        let (chosen, save) = adopt_catalogue(older_than_embedded, None);
+        assert_eq!(chosen.version, built_in.version);
+        assert!(!save);
+
+        let mut cached = built_in.clone();
+        cached.version = built_in.version + 3;
+        let mut replay = built_in.clone();
+        replay.version = built_in.version + 2;
+        let (chosen, save) = adopt_catalogue(replay, Some(cached.clone()));
+        assert_eq!(chosen.version, cached.version);
+        assert!(!save);
+
+        let mut newer = built_in.clone();
+        newer.version = cached.version + 1;
+        let (chosen, save) = adopt_catalogue(newer.clone(), Some(cached));
+        assert_eq!(chosen.version, newer.version);
+        assert!(save);
+    }
+
+    #[tokio::test]
+    async fn library_candidate_rejects_traversal_and_query_ids() {
+        let http = Http::new().unwrap();
+        for bad in ["../search", "PIA1?q=1", "PIA1#frag", "..", "%2e%2e", ""] {
+            assert!(matches!(
+                library_candidate(&http, bad, None, None, SourceKind::ImageLibrary).await,
+                Err(SourceError::Rejected(_))
+            ));
+        }
     }
 }

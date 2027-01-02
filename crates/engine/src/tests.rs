@@ -799,3 +799,18 @@ fn deleted_file_and_apple_default_trigger_safety_restore_but_user_photo_does_not
     assert!(e.needs_safety_restore(&s));
     assert!(e.was_reset(&s, &l));
 }
+
+#[test]
+fn oversized_retry_after_is_clamped_without_panicking() {
+    let cap = chrono::Duration::seconds(sources::http::MAX_RETRY_AFTER_SECS as i64);
+    for secs in [u64::MAX, i64::MAX as u64, 10_000_000_000_000, 365 * 86_400] {
+        let err = sources::SourceError::RateLimited {
+            retry_after_secs: secs,
+        };
+        assert_eq!(retry_wait(1, Some(&err)), cap);
+    }
+    let small = sources::SourceError::RateLimited {
+        retry_after_secs: 600,
+    };
+    assert_eq!(retry_wait(1, Some(&small)), chrono::Duration::seconds(600));
+}

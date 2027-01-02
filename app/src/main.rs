@@ -11,7 +11,7 @@
 //!   call to the main thread and waits for the answer.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -34,6 +34,10 @@ mod updater;
 mod window;
 
 const MAX_TITLE: usize = 60;
+/// Capacity of the worker command queue; bounded so notification bursts cannot
+/// grow memory without limit, and senders use `try_send` to never block the
+/// main thread.
+const CMD_QUEUE_CAPACITY: usize = 64;
 
 /// What the worker can be asked to do.
 pub(crate) enum Cmd {
@@ -78,7 +82,7 @@ pub(crate) struct Handles {
 }
 
 pub(crate) struct AppState {
-    tx: Mutex<Sender<Cmd>>,
+    tx: SyncSender<Cmd>,
     handles: Mutex<Option<Handles>>,
     /// An update found by the last check, ready to install.
     update: Mutex<Option<tauri_plugin_updater::Update>>,
@@ -100,7 +104,7 @@ fn main() {
     // login and updates won't work there, so ask to move it first.
     let misplaced = !cfg!(debug_assertions)
         && std::env::current_exe().is_ok_and(|p| is_misplaced(&p.to_string_lossy()));
-    let (tx, rx) = mpsc::channel::<Cmd>();
+    let (tx, rx) = mpsc::sync_channel::<Cmd>(CMD_QUEUE_CAPACITY);
     let rx = Arc::new(Mutex::new(Some(rx)));
 
     let app = tauri::Builder::default()
@@ -115,7 +119,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
-            tx: Mutex::new(tx),
+            tx,
             handles: Mutex::new(None),
             update: Mutex::new(None),
             store: store.clone(),
@@ -308,7 +312,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 fn on_menu(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
     let send = |c: Cmd| {
-        let _ = state.tx.lock().unwrap().send(c);
+        let _ = state.tx.try_send(c);
     };
     match id {
         "now" => window::open(app, "collection"),
@@ -344,7 +348,7 @@ pub(crate) fn update_settings(app: &AppHandle, f: impl FnOnce(&mut store::Settin
         let _ = h.freq_menu.set_text(freq_label(s.frequency));
     }
     window::changed(app);
-    let _ = state.tx.lock().unwrap().send(Cmd::Tick);
+    let _ = state.tx.try_send(Cmd::Tick);
 }
 
 /// The automatic-change submenu's title, showing the current setting.
@@ -579,7 +583,7 @@ fn observe_system(_app: &AppHandle) {}
 /// Wake, unlock and screen changes nudge the worker (main thread only).
 #[cfg(target_os = "macos")]
 fn observe_system(app: &AppHandle) {
-    let tx = Mutex::new(app.state::<AppState>().tx.lock().unwrap().clone());
+    let tx = app.state::<AppState>().tx.clone();
     let r = wallpaper::observe::observe(move |e| {
         let cmd = match e {
             wallpaper::observe::SystemEvent::Wake
@@ -588,9 +592,7 @@ fn observe_system(app: &AppHandle) {
             wallpaper::observe::SystemEvent::ScreensChanged => Cmd::Screens,
             wallpaper::observe::SystemEvent::SpaceChanged => Cmd::Refresh,
         };
-        if let Ok(sender) = tx.lock() {
-            let _ = sender.send(cmd);
-        }
+        let _ = tx.try_send(cmd);
     });
     if let Err(e) = r {
         tracing::warn!("cannot watch for wake and screen changes: {e}");

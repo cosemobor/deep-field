@@ -204,23 +204,24 @@ pub fn clear_downloads(app: AppHandle) -> Result<View, String> {
 /// Open a web link in the browser: NASA pages and this project's GitHub only.
 #[tauri::command]
 pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
-    if !link_allowed(&url) {
+    let Some(allowed) = link_allowed(&url) else {
         return Err("only NASA and project links".into());
-    }
+    };
     app.opener()
-        .open_url(url, None::<&str>)
+        .open_url(allowed.as_str(), None::<&str>)
         .map_err(|e| e.to_string())
 }
 
-fn link_allowed(url: &str) -> bool {
-    let Ok(u) = url::Url::parse(url) else {
-        return false;
-    };
-    sources::validate::is_nasa_url(&u)
+fn link_allowed(url: &str) -> Option<url::Url> {
+    let u = url::Url::parse(url).ok()?;
+    let ok = sources::validate::is_nasa_url(&u)
         || (u.scheme() == "https"
+            && u.username().is_empty()
+            && u.password().is_none()
             && u.host_str() == Some("github.com")
             && (u.path() == "/cosemobor/deep-field"
-                || u.path().starts_with("/cosemobor/deep-field/")))
+                || u.path().starts_with("/cosemobor/deep-field/")));
+    ok.then_some(u)
 }
 
 #[tauri::command]
@@ -314,12 +315,12 @@ pub fn now_showing(app: AppHandle) -> Vec<ScreenShowing> {
 
 #[tauri::command]
 pub fn next_image(app: AppHandle) {
-    let _ = app.state::<AppState>().tx.lock().unwrap().send(Cmd::Next);
+    let _ = app.state::<AppState>().tx.try_send(Cmd::Next);
 }
 
 #[tauri::command]
 pub fn random_image(app: AppHandle) {
-    let _ = app.state::<AppState>().tx.lock().unwrap().send(Cmd::Random);
+    let _ = app.state::<AppState>().tx.try_send(Cmd::Random);
 }
 
 /// Look for an update now: the new version, if any.
@@ -356,18 +357,28 @@ mod tests {
 
     #[test]
     fn only_nasa_and_project_links_open() {
-        assert!(link_allowed("https://images.nasa.gov/details/PIA12345"));
-        assert!(link_allowed("https://www.nasa.gov/image-detail/x/"));
-        assert!(link_allowed(
-            "https://github.com/cosemobor/deep-field/issues"
-        ));
-        assert!(!link_allowed("https://github.com/someone-else/repo"));
-        assert!(!link_allowed(
-            "https://github.com/cosemobor/deep-field-evil"
-        ));
-        assert!(!link_allowed("https://example.com/"));
-        assert!(!link_allowed("http://www.nasa.gov/"));
-        assert!(!link_allowed("file:///etc/passwd"));
-        assert!(!link_allowed("not a url"));
+        assert_eq!(
+            link_allowed("https://images.nasa.gov/details/PIA12345")
+                .unwrap()
+                .as_str(),
+            "https://images.nasa.gov/details/PIA12345"
+        );
+        assert!(link_allowed("https://www.nasa.gov/image-detail/x/").is_some());
+        assert!(link_allowed("https://github.com/cosemobor/deep-field/issues").is_some());
+        // Normalized serialization removes backslashes so raw strings never bypass the allowlist.
+        assert_eq!(
+            link_allowed("https://www.nasa.gov\\@evil.com/")
+                .unwrap()
+                .as_str(),
+            "https://www.nasa.gov/@evil.com/"
+        );
+        assert!(link_allowed("https://user:pass@www.nasa.gov/").is_none());
+        assert!(link_allowed("https://user@github.com/cosemobor/deep-field").is_none());
+        assert!(link_allowed("https://github.com/someone-else/repo").is_none());
+        assert!(link_allowed("https://github.com/cosemobor/deep-field-evil").is_none());
+        assert!(link_allowed("https://example.com/").is_none());
+        assert!(link_allowed("http://www.nasa.gov/").is_none());
+        assert!(link_allowed("file:///etc/passwd").is_none());
+        assert!(link_allowed("not a url").is_none());
     }
 }

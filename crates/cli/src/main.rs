@@ -146,7 +146,7 @@ fn main() {
     match run(cli) {
         Ok(code) => std::process::exit(code),
         Err(e) => {
-            eprintln!("error: {e:#}");
+            eprintln!("error: {}", clean_term(&format!("{e:#}")));
             std::process::exit(1);
         }
     }
@@ -168,7 +168,12 @@ fn run(cli: Cli) -> Result<i32> {
             match cat.pick(&cats, slot, 0, 1, 0) {
                 Some(i) => println!(
                     "slot {slot} (catalogue v{}): {} — {} — {} ({}×{})",
-                    cat.version, i.nasa_id, i.title, i.credit, i.width, i.height
+                    cat.version,
+                    clean_term(&i.nasa_id),
+                    clean_term(&i.title),
+                    clean_term(&i.credit),
+                    i.width,
+                    i.height
                 ),
                 None => println!("no images in those categories"),
             }
@@ -266,7 +271,7 @@ fn report(outcome: &Outcome, dry_run: bool) -> i32 {
                     println!("  {} {}×{}: {how}", short(m), px.0, px.1);
                 }
                 for w in &s.warnings {
-                    println!("  (warning: {w})");
+                    println!("  (warning: {})", clean_term(w));
                 }
                 print_credit(&s.credit);
             }
@@ -277,11 +282,11 @@ fn report(outcome: &Outcome, dry_run: bool) -> i32 {
             0
         }
         Outcome::Skipped(why) => {
-            println!("Nothing to do: {why}.");
+            println!("Nothing to do: {}.", clean_term(why));
             0
         }
         Outcome::Deferred(why) => {
-            eprintln!("Not changed: {why}.");
+            eprintln!("Not changed: {}.", clean_term(why));
             2
         }
     }
@@ -300,10 +305,18 @@ fn daemon(store: Store) -> Result<()> {
                 report(&o, false);
             }
             Ok(Outcome::Deferred(why)) => {
-                eprintln!("[{}] Not changed: {why}.", Local::now().format("%H:%M"))
+                eprintln!(
+                    "[{}] Not changed: {}.",
+                    Local::now().format("%H:%M"),
+                    clean_term(&why)
+                )
             }
-            Ok(Outcome::Skipped(why)) => tracing::info!("{why}"),
-            Err(e) => eprintln!("[{}] error: {e:#}", Local::now().format("%H:%M")),
+            Ok(Outcome::Skipped(why)) => tracing::info!("{}", clean_term(&why)),
+            Err(e) => eprintln!(
+                "[{}] error: {}",
+                Local::now().format("%H:%M"),
+                clean_term(&format!("{e:#}"))
+            ),
         }
         let secs = 60 - u64::from(Local::now().second()).min(59);
         std::thread::sleep(Duration::from_secs(secs));
@@ -328,12 +341,12 @@ fn verify(store: &Store) -> Result<i32> {
                 println!(
                     "  {}: shows {} (expected ours; on another desktop this is normal)",
                     short(&r.monitor),
-                    other.map_or("nothing".into(), |p| p.display().to_string())
+                    other.map_or("nothing".into(), |p| clean_term(&p.display().to_string()))
                 );
             }
             Err(e) => {
                 ok = false;
-                println!("  {}: {e}", short(&r.monitor));
+                println!("  {}: {}", short(&r.monitor), clean_term(&e.to_string()));
             }
         }
     }
@@ -361,7 +374,7 @@ fn credit(store: &Store) -> Result<()> {
     for e in round {
         match store.credit(&e.image_id)? {
             Some(c) => print_credit(&c),
-            None => println!("No credit stored for {}", e.image_id),
+            None => println!("No credit stored for {}", clean_term(&e.image_id)),
         }
     }
     println!("{DISCLAIMER}");
@@ -389,12 +402,15 @@ fn status(store: &Store) -> Result<()> {
         None => println!("Last applied:   never"),
     }
     if let Some(m) = &st.manual {
-        println!("Manual choice:  {:?} (until the next change)", m.manual);
+        println!(
+            "Manual choice:  {} (until the next change)",
+            clean_term(&format!("{:?}", m.manual))
+        );
     }
     if let Some(f) = &st.failure {
         println!(
             "Problem:        {} (attempt {}, retrying at {})",
-            f.reason,
+            clean_term(&f.reason),
             f.attempts,
             f.next_at.with_timezone(&Local).format("%H:%M")
         );
@@ -405,8 +421,8 @@ fn status(store: &Store) -> Result<()> {
             "  slot {} screen {}: {} — {}",
             q.slot,
             q.rank + 1,
-            q.id,
-            q.credit.title
+            clean_term(&q.id),
+            clean_term(&q.credit.title)
         );
     }
     Ok(())
@@ -508,12 +524,31 @@ fn config(store: &Store, key: Option<String>, value: Option<String>) -> Result<(
     Ok(())
 }
 
+/// Strip C0/C1 terminal control characters and Unicode bidi overrides from
+/// remote-sourced text before printing to stdout or stderr.
+fn clean_term(s: &str) -> String {
+    s.chars()
+        .filter_map(|c| match c {
+            '\n' | '\r' | '\t' => Some(' '),
+            c if c.is_control()
+                || matches!(
+                    c,
+                    '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+                ) =>
+            {
+                None
+            }
+            c => Some(c),
+        })
+        .collect()
+}
+
 fn print_credit(c: &sources::Credit) {
-    println!("{}", c.one_line());
+    println!("{}", clean_term(&c.one_line()));
     if c.rights == sources::Rights::ThirdParty {
         println!("  (3rd-party image: credit required; ask the owner before reusing it)");
     }
-    println!("About this image: {}", c.source_url);
+    println!("About this image: {}", clean_term(c.source_url.as_str()));
 }
 
 fn print_monitors(layout: &Layout, json: bool) -> Result<()> {
@@ -534,4 +569,19 @@ fn print_monitors(layout: &Layout, json: bool) -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_term_strips_control_and_bidi_sequences() {
+        assert_eq!(
+            clean_term("Orion \x1b[31mNebula\x1b[0m\x07 — NASA\u{009b}2J\u{202e}spoof"),
+            "Orion [31mNebula[0m — NASA2Jspoof"
+        );
+        assert_eq!(clean_term("line1\nline2\tline3\r"), "line1 line2 line3 ");
+        assert_eq!(clean_term("8256×5504 — NASA/ESA"), "8256×5504 — NASA/ESA");
+    }
 }

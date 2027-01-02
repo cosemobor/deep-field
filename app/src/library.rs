@@ -136,6 +136,9 @@ fn mark_picked(cards: &mut [Card], store: &store::Store) {
 
 /// `https://images-assets.nasa.gov/image/{id}/{id}~thumb.jpg`, escaped.
 fn thumb_url(id: &str) -> Option<String> {
+    if !sources::validate::valid_nasa_id(id) {
+        return None;
+    }
     let mut u = Url::parse("https://images-assets.nasa.gov/").ok()?;
     u.path_segments_mut()
         .ok()?
@@ -331,7 +334,7 @@ pub async fn library_add_pick(
     dims: Option<(u32, u32)>,
 ) -> Result<(), String> {
     let id = id.trim().to_owned();
-    if id.is_empty() || id.len() > 200 {
+    if !sources::validate::valid_nasa_id(&id) {
         return Err("That image can't be added.".into());
     }
     let (width, height) = match dims {
@@ -453,7 +456,10 @@ async fn search(
                 it.credit.clone(),
                 it.description.clone(),
                 d,
-                it.thumb.as_ref().map(|u| u.to_string()),
+                it.thumb
+                    .as_ref()
+                    .filter(|u| sources::validate::is_nasa_url(u))
+                    .map(|u| u.to_string()),
                 screens,
             );
             if !sharp_only || c.fits == Some(true) {
@@ -506,6 +512,9 @@ pub async fn library_dims(
 }
 
 async fn lookup_dims(http: &Http, id: &str) -> Option<(u32, u32)> {
+    if !sources::validate::valid_nasa_id(id) {
+        return None;
+    }
     let mut u = Url::parse(API).ok()?;
     u.path_segments_mut().ok()?.push("metadata").push(id);
     let pointer = image_library::parse_metadata_pointer(&http.get_text(&u).await.ok()?).ok()?;
@@ -538,14 +547,15 @@ pub async fn library_set(
     let (tx, rx) = mpsc::channel();
     app.state::<AppState>()
         .tx
-        .lock()
-        .unwrap()
-        .send(Cmd::SetImage {
+        .try_send(Cmd::SetImage {
             id,
             monitor,
             reply: tx,
         })
-        .map_err(|_| "the app is shutting down".to_string())?;
+        .map_err(|e| match e {
+            mpsc::TrySendError::Full(_) => "busy — try again in a moment".to_string(),
+            mpsc::TrySendError::Disconnected(_) => "the app is shutting down".to_string(),
+        })?;
     tauri::async_runtime::spawn_blocking(move || {
         rx.recv_timeout(Duration::from_secs(300))
             .unwrap_or_else(|_| Err("timed out".into()))
@@ -602,6 +612,9 @@ mod tests {
             thumb_url("A Galactic Spectacle_4862916839_o").unwrap(),
             "https://images-assets.nasa.gov/image/A%20Galactic%20Spectacle_4862916839_o/A%20Galactic%20Spectacle_4862916839_o~thumb.jpg"
         );
+        assert!(thumb_url("..").is_none());
+        assert!(thumb_url("../evil").is_none());
+        assert!(thumb_url("PIA12345?x=1").is_none());
     }
 
     #[test]

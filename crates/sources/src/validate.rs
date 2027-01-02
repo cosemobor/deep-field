@@ -18,11 +18,18 @@ pub const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
 /// Largest text body (JSON, RSS) accepted; real responses are well under 2 MB.
 pub const MAX_TEXT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Hosts the app fetches from: NASA, plus GitHub for the image list.
-/// Redirects anywhere else are refused.
+/// Path prefix for this project's catalogue files on `raw.githubusercontent.com`.
+const GITHUB_CATALOGUE_PREFIX: &str = "/cosemobor/deep-field/";
+
+/// Hosts the app fetches from: NASA, plus this project's GitHub raw files for
+/// the image list. Redirects anywhere else are refused.
 pub fn is_trusted_host(url: &Url) -> bool {
     is_nasa_url(url)
-        || (url.scheme() == "https" && url.host_str() == Some("raw.githubusercontent.com"))
+        || (url.scheme() == "https"
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.host_str() == Some("raw.githubusercontent.com")
+            && url.path().starts_with(GITHUB_CATALOGUE_PREFIX))
 }
 
 /// `nasa.gov` or any subdomain of it.
@@ -31,9 +38,32 @@ fn is_nasa_host_name(host: &str) -> bool {
     host == "nasa.gov" || host.ends_with(".nasa.gov")
 }
 
-/// An https URL on a NASA host (image files and NASA pages).
+/// An https URL on a NASA host (image files and NASA pages), without userinfo.
 pub fn is_nasa_url(url: &Url) -> bool {
-    url.scheme() == "https" && url.host_str().is_some_and(is_nasa_host_name)
+    url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.host_str().is_some_and(is_nasa_host_name)
+}
+
+/// Whether a URL path segment would be interpreted as a dot-segment (`.` or `..`,
+/// including percent-encoded forms handled specially by the `url` crate).
+pub(crate) fn is_dot_segment(s: &str) -> bool {
+    let lower = s.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "." | ".." | "%2e" | "%2e%2e" | ".%2e" | "%2e."
+    )
+}
+
+/// Whether `id` is a safe single-segment NASA Image Library identifier.
+pub fn valid_nasa_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && !is_dot_segment(id)
+        && !id
+            .chars()
+            .any(|c| matches!(c, '/' | '\\' | '?' | '#') || c.is_control())
 }
 
 pub fn check_url(url: &Url) -> Result<(), SourceError> {
@@ -121,10 +151,39 @@ mod tests {
         assert!(ok(
             "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json"
         ));
+        assert!(!ok(
+            "https://raw.githubusercontent.com/someone-else/repo/main/catalogue.json"
+        ));
+        assert!(!ok(
+            "https://raw.githubusercontent.com/cosemobor/deep-field-evil/main/x.jpg"
+        ));
+        assert!(!ok("https://user:pass@images-assets.nasa.gov/x.jpg"));
+        assert!(!ok(
+            "https://user@raw.githubusercontent.com/cosemobor/deep-field/main/x"
+        ));
         assert!(!ok("http://images-assets.nasa.gov/x.jpg"));
         assert!(!ok("https://evilnasa.gov/x.jpg"));
         assert!(!ok("https://nasa.gov.example.com/x.jpg"));
         assert!(!ok("https://127.0.0.1/x.jpg"));
         assert!(check_url(&Url::parse("https://example.com/photo.jpg").unwrap()).is_err());
+    }
+
+    #[test]
+    fn valid_nasa_id_checks() {
+        assert!(valid_nasa_id("PIA14417"));
+        assert!(valid_nasa_id("Artemis II at the pad anamorphic 01282026_3"));
+        assert!(valid_nasa_id("A Galactic Spectacle_4862916839_o"));
+        assert!(!valid_nasa_id(""));
+        assert!(!valid_nasa_id("."));
+        assert!(!valid_nasa_id(".."));
+        assert!(!valid_nasa_id("%2e%2e"));
+        assert!(!valid_nasa_id(".%2E"));
+        assert!(!valid_nasa_id("../search"));
+        assert!(!valid_nasa_id("PIA14417/extra"));
+        assert!(!valid_nasa_id("PIA14417\\extra"));
+        assert!(!valid_nasa_id("PIA14417?q=1"));
+        assert!(!valid_nasa_id("PIA14417#frag"));
+        assert!(!valid_nasa_id("PIA14417\n"));
+        assert!(!valid_nasa_id(&"a".repeat(201)));
     }
 }

@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
+use std::time::Duration;
 
 use block2::RcBlock;
 use objc2::MainThreadMarker;
@@ -19,6 +20,12 @@ use objc2_foundation::{
 };
 
 use crate::WallpaperError;
+use crate::throttle::Cooldown;
+
+/// Minimum interval between forwarded `com.apple.screenIsUnlocked` events.
+/// Distributed notifications are unauthenticated cross-process broadcasts on
+/// macOS, so throttling prevents local processes from flooding the worker.
+const UNLOCK_COOLDOWN: Duration = Duration::from_secs(15);
 
 /// `kCGDisplayBeginConfigurationFlag`: CoreGraphics fires the callback once
 /// before reconfiguration (with this bit set) and once after it completes.
@@ -53,7 +60,9 @@ pub enum SystemEvent {
     Wake,
     /// Displays woke without full system sleep (`NSWorkspaceScreensDidWakeNotification`).
     ScreensWake,
-    /// Console session became active or screen was unlocked (Touch ID / password).
+    /// Console session became active (`NSWorkspace`) or screen was unlocked
+    /// (`com.apple.screenIsUnlocked`, unauthenticated distributed notification,
+    /// rate-limited by `UNLOCK_COOLDOWN`).
     SessionActive,
     /// Displays were added, removed, enabled, disabled, moved or resized.
     ScreensChanged,
@@ -78,7 +87,15 @@ pub fn observe(
     let wake = make_block(SystemEvent::Wake);
     let screens_wake = make_block(SystemEvent::ScreensWake);
     let session = make_block(SystemEvent::SessionActive);
-    let unlock = make_block(SystemEvent::SessionActive);
+    let unlock = {
+        let f = on_event.clone();
+        let cooldown = Cooldown::new(UNLOCK_COOLDOWN);
+        RcBlock::new(move |_: NonNull<NSNotification>| {
+            if cooldown.allow() {
+                f(SystemEvent::SessionActive);
+            }
+        })
+    };
     let space = make_block(SystemEvent::SpaceChanged);
     let screens = make_block(SystemEvent::ScreensChanged);
     let unlock_name = NSString::from_str("com.apple.screenIsUnlocked");

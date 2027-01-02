@@ -84,13 +84,18 @@ pub fn clean_credit(s: &str) -> String {
     clean_text(s.trim().trim_start_matches('©').trim_start_matches("(c)"))
 }
 
-/// Upgrade `http://` to `https://` (NASA asset links are often plain http).
+/// Upgrade `http://` to `https://` (NASA asset links are often plain http)
+/// and refuse any non-HTTP(S) scheme.
 pub fn https(url: &str) -> Result<Url, url::ParseError> {
     let mut u = Url::parse(url.trim())?;
-    if u.scheme() == "http" {
-        let _ = u.set_scheme("https");
+    match u.scheme() {
+        "https" => Ok(u),
+        "http" => {
+            let _ = u.set_scheme("https");
+            Ok(u)
+        }
+        _ => Err(url::ParseError::RelativeUrlWithoutBase),
     }
-    Ok(u)
 }
 
 #[cfg(test)]
@@ -129,5 +134,9 @@ mod tests {
             "https"
         );
         assert_eq!(https("https://a.b/c").unwrap().as_str(), "https://a.b/c");
+        assert!(https("data:image/svg+xml,<svg/>").is_err());
+        assert!(https("thumb://localhost/PIA14417").is_err());
+        assert!(https("file:///etc/passwd").is_err());
+        assert!(https("javascript:alert(1)").is_err());
     }
 }

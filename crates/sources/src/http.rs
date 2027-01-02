@@ -24,6 +24,34 @@ const USER_AGENT: &str = concat!(
     " (+https://github.com/cosemobor/deep-field)"
 );
 
+/// Maximum `Retry-After` delay honoured from a 429 response (24 hours).
+pub const MAX_RETRY_AFTER_SECS: u64 = 24 * 3600;
+
+/// Maximum time allowed for an image download's initial headers, redirects,
+/// and retries before streaming starts.
+const DOWNLOAD_HEADER_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Strip query parameters (such as APOD's `api_key=...`) and userinfo before a
+/// URL is placed in an error message or log line.
+fn redact_url(url: &Url) -> String {
+    let mut u = url.clone();
+    u.set_query(None);
+    let _ = u.set_username("");
+    let _ = u.set_password(None);
+    u.to_string()
+}
+
+/// Redirect allowlist: requests that started on a NASA host may only redirect
+/// within NASA hosts (never to GitHub); other requests may only redirect to
+/// trusted hosts (NASA or this project's `raw.githubusercontent.com` prefix).
+fn redirect_allowed(initial: Option<&Url>, next: &Url) -> bool {
+    if initial.is_some_and(crate::validate::is_nasa_url) {
+        crate::validate::is_nasa_url(next)
+    } else {
+        crate::validate::is_trusted_host(next)
+    }
+}
+
 #[derive(Clone)]
 pub struct Http {
     client: reqwest::Client,
@@ -40,15 +68,15 @@ impl Http {
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 10 {
                     attempt.error("too many redirects")
-                } else if crate::validate::is_trusted_host(attempt.url()) {
+                } else if redirect_allowed(attempt.previous().first(), attempt.url()) {
                     attempt.follow()
                 } else {
-                    let to = attempt.url().to_string();
+                    let to = redact_url(attempt.url());
                     attempt.error(format!("redirect to an untrusted host: {to}"))
                 }
             }))
             .build()
-            .map_err(|e| SourceError::Network(e.to_string()))?;
+            .map_err(|e| SourceError::Network(e.without_url().to_string()))?;
         Ok(Self {
             client,
             attempts: 3,
@@ -87,8 +115,9 @@ impl Http {
                         .headers()
                         .get(reqwest::header::RETRY_AFTER)
                         .and_then(|v| v.to_str().ok())
-                        .and_then(|s| s.parse::<u64>().ok())
-                        .unwrap_or(3600);
+                        .and_then(|s| s.trim().parse::<u64>().ok())
+                        .unwrap_or(3600)
+                        .min(MAX_RETRY_AFTER_SECS);
                     return Err(SourceError::RateLimited {
                         retry_after_secs: retry_after,
                     });
@@ -96,14 +125,14 @@ impl Http {
                 Ok(resp) if resp.status().is_server_error() => {
                     last = SourceError::Http {
                         status: resp.status().as_u16(),
-                        url: url.to_string(),
+                        url: redact_url(url),
                     };
                 }
                 Ok(resp) => return Ok(resp),
                 Err(e) if e.is_timeout() || e.is_connect() || e.is_request() => {
-                    last = SourceError::Network(e.to_string())
+                    last = SourceError::Network(e.without_url().to_string())
                 }
-                Err(e) => return Err(SourceError::Network(e.to_string())),
+                Err(e) => return Err(SourceError::Network(e.without_url().to_string())),
             }
         }
         Err(last)
@@ -116,14 +145,20 @@ impl Http {
         let status = resp.status();
         let limit = crate::validate::MAX_TEXT_BYTES;
         if resp.content_length().is_some_and(|n| n > limit as u64) {
-            return Err(SourceError::Rejected(format!("response too large: {url}")));
+            return Err(SourceError::Rejected(format!(
+                "response too large: {}",
+                redact_url(url)
+            )));
         }
         let mut bytes = Vec::new();
         let mut stream = resp.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| SourceError::Network(e.to_string()))?;
+            let chunk = chunk.map_err(|e| SourceError::Network(e.without_url().to_string()))?;
             if bytes.len() + chunk.len() > limit {
-                return Err(SourceError::Rejected(format!("response too large: {url}")));
+                return Err(SourceError::Rejected(format!(
+                    "response too large: {}",
+                    redact_url(url)
+                )));
             }
             bytes.extend_from_slice(&chunk);
         }
@@ -131,7 +166,7 @@ impl Http {
         if status.is_client_error() && body.trim().is_empty() {
             return Err(SourceError::Http {
                 status: status.as_u16(),
-                url: url.to_string(),
+                url: redact_url(url),
             });
         }
         Ok(body)
@@ -145,12 +180,15 @@ impl Http {
         dest: &Path,
         max_bytes: u64,
     ) -> Result<u64, SourceError> {
-        let resp = self.send(url, None).await?;
+        let deadline = tokio::time::Instant::now() + DOWNLOAD_DEADLINE;
+        let resp = tokio::time::timeout(DOWNLOAD_HEADER_TIMEOUT, self.send(url, None))
+            .await
+            .map_err(|_| SourceError::Network("download took too long to start".into()))??;
         let status = resp.status();
         if !status.is_success() {
             return Err(SourceError::Http {
                 status: status.as_u16(),
-                url: url.to_string(),
+                url: redact_url(url),
             });
         }
         let ctype = resp
@@ -182,16 +220,12 @@ impl Http {
                 .map_err(SourceError::Io)?;
         }
         let part = dest.with_extension("part");
-        // A slow trickle is a failure too: the whole transfer has a deadline.
-        let result = match tokio::time::timeout(
-            DOWNLOAD_DEADLINE,
-            stream_to(resp, &part, max_bytes),
-        )
-        .await
-        {
-            Ok(r) => r,
-            Err(_) => Err(SourceError::Network("download took too long".into())),
-        };
+        // A slow trickle is a failure too: the whole transfer shares one deadline.
+        let result =
+            match tokio::time::timeout_at(deadline, stream_to(resp, &part, max_bytes)).await {
+                Ok(r) => r,
+                Err(_) => Err(SourceError::Network("download took too long".into())),
+            };
         let written = match result {
             Ok(n) => n,
             Err(e) => {
@@ -227,7 +261,7 @@ async fn stream_to(
         .await
         .map_err(|_| SourceError::Network("download stalled".into()))?
     {
-        let chunk = chunk.map_err(|e| SourceError::Network(e.to_string()))?;
+        let chunk = chunk.map_err(|e| SourceError::Network(e.without_url().to_string()))?;
         written += chunk.len() as u64;
         if written > max_bytes {
             return Err(SourceError::Rejected(format!(
@@ -366,5 +400,78 @@ mod tests {
                 .await,
             Err(SourceError::Rejected(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn rate_limit_retry_after_is_clamped() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(
+                ResponseTemplate::new(429).insert_header("Retry-After", "9999999999999999999"),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        let http = Http::new().unwrap().fast_retries();
+        match http.get_text(&url(&server, "/x")).await {
+            Err(SourceError::RateLimited { retry_after_secs }) => {
+                assert_eq!(retry_after_secs, MAX_RETRY_AFTER_SECS);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn query_strings_are_redacted_from_errors() {
+        let server = MockServer::start().await;
+        Mock::given(path("/apod"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        Mock::given(path("/empty400"))
+            .respond_with(ResponseTemplate::new(400))
+            .mount(&server)
+            .await;
+        Mock::given(path("/big"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string("x".repeat(crate::validate::MAX_TEXT_BYTES + 1)),
+            )
+            .mount(&server)
+            .await;
+        let http = Http::new().unwrap().fast_retries();
+        for p in [
+            "/apod?api_key=TOPSECRET123",
+            "/empty400?api_key=TOPSECRET123",
+            "/big?api_key=TOPSECRET123",
+        ] {
+            let err = http.get_text(&url(&server, p)).await.unwrap_err();
+            let msg = err.to_string();
+            assert!(!msg.contains("TOPSECRET123"), "leaked secret in {msg:?}");
+        }
+        assert_eq!(
+            redact_url(
+                &Url::parse("https://user:pw@api.nasa.gov/planetary/apod?api_key=SECRET").unwrap()
+            ),
+            "https://api.nasa.gov/planetary/apod"
+        );
+    }
+
+    #[test]
+    fn nasa_redirects_cannot_jump_to_github_raw() {
+        let nasa = Url::parse("https://images-api.nasa.gov/asset/PIA14417").unwrap();
+        let nasa_cdn = Url::parse("https://images-assets.nasa.gov/image/a/a~orig.jpg").unwrap();
+        let own_gh = Url::parse(
+            "https://raw.githubusercontent.com/cosemobor/deep-field/main/catalogue/catalogue.json",
+        )
+        .unwrap();
+        let other_gh =
+            Url::parse("https://raw.githubusercontent.com/attacker/repo/main/evil.jpg").unwrap();
+
+        assert!(redirect_allowed(Some(&nasa), &nasa_cdn));
+        assert!(!redirect_allowed(Some(&nasa), &own_gh));
+        assert!(!redirect_allowed(Some(&nasa), &other_gh));
+        assert!(redirect_allowed(Some(&own_gh), &own_gh));
+        assert!(!redirect_allowed(Some(&own_gh), &other_gh));
     }
 }

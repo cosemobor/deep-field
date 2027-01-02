@@ -11,7 +11,15 @@ pub const API: &str = "https://images-api.nasa.gov";
 pub const MAX_RESULTS: u32 = 10_000;
 
 pub fn page_url(nasa_id: &str) -> Url {
-    Url::parse(&format!("https://images.nasa.gov/details/{nasa_id}")).expect("valid url")
+    let mut u = Url::parse("https://images.nasa.gov/details/").expect("valid url");
+    let clean: String = nasa_id.chars().filter(|c| !c.is_control()).collect();
+    if !clean.is_empty()
+        && !crate::validate::is_dot_segment(&clean)
+        && let Ok(mut segs) = u.path_segments_mut()
+    {
+        segs.pop_if_empty().push(&clean);
+    }
+    u
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -111,6 +119,9 @@ pub fn parse_search(json: &str) -> Result<SearchPage, SourceError> {
         .into_iter()
         .filter_map(|it| {
             let d = it.data.into_iter().next()?;
+            if !crate::validate::valid_nasa_id(&d.nasa_id) {
+                return None;
+            }
             let orig = it
                 .links
                 .iter()
@@ -120,7 +131,8 @@ pub fn parse_search(json: &str) -> Result<SearchPage, SourceError> {
                 .links
                 .iter()
                 .find(|l| l.rel.as_deref() == Some("preview"))
-                .and_then(|l| https(&l.href).ok());
+                .and_then(|l| https(&l.href).ok())
+                .filter(crate::validate::is_nasa_url);
             Some(SearchItem {
                 credit: credit_of(
                     d.photographer.as_deref(),
@@ -322,5 +334,59 @@ mod tests {
         );
         assert_eq!(credit_of(None, None, Some("JPL")), "NASA/JPL");
         assert_eq!(credit_of(None, None, None), "NASA");
+    }
+
+    #[test]
+    fn page_url_encodes_and_blocks_traversal() {
+        assert_eq!(
+            page_url("PIA14417").as_str(),
+            "https://images.nasa.gov/details/PIA14417"
+        );
+        assert_eq!(
+            page_url("Artemis II 01").as_str(),
+            "https://images.nasa.gov/details/Artemis%20II%2001"
+        );
+        for bad in ["..", ".", "%2e%2e", ".%2E", ".\t."] {
+            let u = page_url(bad);
+            assert_eq!(
+                u.as_str(),
+                "https://images.nasa.gov/details/",
+                "bad={bad:?}"
+            );
+        }
+        let injected = page_url("../evil?x=1#frag");
+        assert!(injected.path().starts_with("/details/"));
+        assert!(injected.query().is_none());
+        assert!(injected.fragment().is_none());
+    }
+
+    #[test]
+    fn search_drops_non_nasa_thumbs_and_bad_ids() {
+        let json = r#"{
+            "collection": {
+                "items": [
+                    {
+                        "data": [{"nasa_id": "PIA99999", "title": "Good"}],
+                        "links": [{"rel": "preview", "href": "data:image/svg+xml,<svg/>"}]
+                    },
+                    {
+                        "data": [{"nasa_id": "PIA99998", "title": "Local"}],
+                        "links": [{"rel": "preview", "href": "thumb://localhost/secret"}]
+                    },
+                    {
+                        "data": [{"nasa_id": "PIA99997", "title": "Evil"}],
+                        "links": [{"rel": "preview", "href": "https://example.com/a.jpg"}]
+                    },
+                    {
+                        "data": [{"nasa_id": "../escape", "title": "Bad id"}],
+                        "links": [{"rel": "preview", "href": "https://images-assets.nasa.gov/x.jpg"}]
+                    }
+                ]
+            }
+        }"#;
+        let page = parse_search(json).unwrap();
+        assert_eq!(page.items.len(), 3);
+        assert!(page.items.iter().all(|i| i.thumb.is_none()));
+        assert!(page.items.iter().all(|i| i.nasa_id != "../escape"));
     }
 }

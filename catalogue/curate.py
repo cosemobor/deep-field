@@ -24,6 +24,8 @@ import json
 import re
 import sys
 import time
+import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -916,12 +918,119 @@ def score(w: int, h: int, tw: int, th: int) -> float:
     return max(s_fill, s_fit)
 
 
+MAX_TEXT_BYTES = 16 * 1024 * 1024
+MAX_REDIRECTS = 10
+MAX_ID_LEN = 200
+MAX_TEXT_LEN = 300
+DOT_SEGMENTS = {".", "..", "%2e", "%2e%2e", ".%2e", "%2e."}
+
+
+def clean_field(value: str, max_len: int = MAX_TEXT_LEN) -> str:
+    """Strip C0/C1/bidi control characters, collapse whitespace, and cap length."""
+    cleaned = "".join(
+        " " if ch in "\r\n\t" else ch
+        for ch in value
+        if ch in "\r\n\t" or unicodedata.category(ch) not in ("Cc", "Cf")
+    )
+    return " ".join(cleaned.split())[:max_len]
+
+
+def valid_nasa_id(nasa_id: object) -> bool:
+    """Return True if `nasa_id` is a safe single-segment NASA Image Library id."""
+    if not isinstance(nasa_id, str):
+        return False
+    if not nasa_id or len(nasa_id) > MAX_ID_LEN or nasa_id.lower() in DOT_SEGMENTS:
+        return False
+    for ch in nasa_id:
+        if ch in "/\\?#" or unicodedata.category(ch) in ("Cc", "Cf"):
+            return False
+    return True
+
+
+def safe_nasa_url(url: object) -> str | None:
+    """Validate and normalize a NASA HTTPS URL (upgrading plain http://)."""
+    if not isinstance(url, str):
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in url):
+        return None
+    s = url.strip()
+    if not s:
+        return None
+    s = re.sub(r"(?i)^http://", "https://", s)
+    try:
+        p = urllib.parse.urlparse(s)
+    except ValueError:
+        return None
+    host = p.hostname
+    if (
+        p.scheme != "https"
+        or p.username is not None
+        or p.password is not None
+        or not host
+        or not (host == "nasa.gov" or host.endswith(".nasa.gov"))
+    ):
+        return None
+    try:
+        port = p.port
+    except ValueError:
+        return None
+    if port not in (None, 443):
+        return None
+    netloc = host if port is None else f"{host}:{port}"
+    path = urllib.parse.quote(p.path, safe="/:@!$&'()*+,;=~-%")
+    rebuilt = urllib.parse.urlunparse(("https", netloc, path, p.params, p.query, ""))
+    check = urllib.parse.urlparse(rebuilt)
+    if (
+        check.scheme != "https"
+        or check.username is not None
+        or check.password is not None
+        or check.hostname != host
+    ):
+        return None
+    return rebuilt
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    max_redirections = MAX_REDIRECTS
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        safe = safe_nasa_url(resolved)
+        if not safe:
+            raise urllib.error.URLError(f"redirect to untrusted host: {resolved}")
+        return super().redirect_request(req, fp, code, msg, headers, safe)
+
+
+def _build_opener() -> urllib.request.OpenerDirector:
+    """HTTPS-only opener with strict NASA redirect allowlist (no file/ftp/data/http)."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.ProxyHandler(),
+        urllib.request.UnknownHandler(),
+        urllib.request.HTTPSHandler(),
+        _SafeRedirectHandler(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.HTTPDefaultErrorHandler(),
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
+_OPENER = _build_opener()
+
+
 def get(url: str) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    safe = safe_nasa_url(url)
+    if not safe:
+        raise ValueError(f"refused untrusted URL: {url}")
+    req = urllib.request.Request(safe, headers={"User-Agent": UA})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
+            with _OPENER.open(req, timeout=30) as r:
+                raw = r.read(MAX_TEXT_BYTES + 1)
+                if len(raw) > MAX_TEXT_BYTES:
+                    raise ValueError(f"response too large: {safe}")
+                return json.loads(raw)
         except urllib.error.HTTPError as e:
             if e.code in (400, 404):
                 # 400: the 10,000-result cap; 404: a page past the end.
@@ -936,14 +1045,14 @@ def get(url: str) -> dict:
 
 
 def head_size(url: str) -> int | None:
-    """Content-Length of `url` via HEAD (http rewritten to https), or None."""
-    if url.startswith("http://"):
-        url = "https://" + url[len("http://"):]
-    url = urllib.parse.quote(url, safe=":/?&=%~")
-    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
+    """Content-Length of `url` via HEAD (NASA HTTPS only), or None."""
+    safe = safe_nasa_url(url)
+    if not safe:
+        return None
+    req = urllib.request.Request(safe, method="HEAD", headers={"User-Agent": UA})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with _OPENER.open(req, timeout=30) as r:
                 n = r.headers.get("Content-Length")
                 return int(n) if n and n.isdigit() else None
         except urllib.error.HTTPError as e:
@@ -960,10 +1069,10 @@ def head_size(url: str) -> int | None:
 
 def credit_of(d: dict) -> str:
     for key in ("photographer", "secondary_creator"):
-        v = " ".join((d.get(key) or "").split())
+        v = clean_field(d.get(key) or "")
         if v:
             return v
-    center = " ".join((d.get("center") or "").split())
+    center = clean_field(d.get("center") or "")
     return f"NASA/{center}" if center else "NASA"
 
 
@@ -983,12 +1092,12 @@ def rights_of(credit: str) -> str:
 
 def _jpeg_dims(url: str) -> tuple[int, int] | None:
     """Read width/height from a JPEG header using a small range request."""
-    if url.startswith("http://"):
-        url = "https://" + url[len("http://"):]
-    url = urllib.parse.quote(url, safe=":/?&=%~")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=0-131071"})
+    safe = safe_nasa_url(url)
+    if not safe:
+        return None
+    req = urllib.request.Request(safe, headers={"User-Agent": UA, "Range": "bytes=0-131071"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _OPENER.open(req, timeout=20) as r:
             buf = r.read(131072)
     except Exception:
         return None
@@ -1023,6 +1132,8 @@ def _jpeg_dims(url: str) -> tuple[int, int] | None:
 
 def lookup_asset_and_dims(nasa_id: str, delay: float) -> tuple[str | None, int | None, int | None]:
     """Fallback for classic NASA scans whose /search entry omits width/height."""
+    if not valid_nasa_id(nasa_id):
+        return None, None, None
     enc = urllib.parse.quote(nasa_id, safe="")
     assets = get(f"{API}/asset/{enc}")
     time.sleep(delay)
@@ -1030,22 +1141,23 @@ def lookup_asset_and_dims(nasa_id: str, delay: float) -> tuple[str | None, int |
     orig = None
     for suffix in ("~orig", "~large"):
         for u in urls:
-            p = urllib.parse.urlparse(u).path.lower()
+            safe = safe_nasa_url(u)
+            if not safe:
+                continue
+            p = urllib.parse.urlparse(safe).path.lower()
             stem = p.rsplit(".", 1)[0] if "." in p else p
             if stem.endswith(suffix) and not p.endswith(".json"):
-                orig = u
+                orig = safe
                 break
         if orig:
             break
     meta_ptr = get(f"{API}/metadata/{enc}")
     time.sleep(delay)
     w = h = None
-    loc = meta_ptr.get("location")
+    loc = safe_nasa_url(meta_ptr.get("location"))
     if loc:
-        if loc.startswith("http://"):
-            loc = "https://" + loc[len("http://"):]
         try:
-            meta = get(urllib.parse.quote(loc, safe=":/?&=%~"))
+            meta = get(loc)
             time.sleep(delay)
             w = meta.get("File:ImageWidth")
             h = meta.get("File:ImageHeight")
@@ -1070,15 +1182,18 @@ def items_from(resp: dict, *, probe_missing: bool = False, delay: float = 0.0) -
         if not it.get("data"):
             continue
         d = it["data"][0]
+        nasa_id = d.get("nasa_id")
+        if not valid_nasa_id(nasa_id):
+            continue
         orig = next((l for l in it.get("links", []) if l.get("rel") == "canonical"), None)
         thumb = next((l for l in it.get("links", []) if l.get("rel") == "preview"), None)
         if d.get("media_type", "image") != "image":
             continue
-        orig_href = orig.get("href") if orig else None
+        orig_href = safe_nasa_url(orig.get("href")) if orig else None
         w = int(orig["width"]) if orig and orig.get("width") else None
         h = int(orig["height"]) if orig and orig.get("height") else None
         if (not orig_href or not w or not h) and probe_missing:
-            fb_orig, fb_w, fb_h = lookup_asset_and_dims(d["nasa_id"], delay)
+            fb_orig, fb_w, fb_h = lookup_asset_and_dims(nasa_id, delay)
             orig_href = orig_href or fb_orig
             w = w or fb_w
             h = h or fb_h
@@ -1087,19 +1202,21 @@ def items_from(resp: dict, *, probe_missing: bool = False, delay: float = 0.0) -
         credit = credit_of(d)
         if has_own_licence(credit):
             continue
+        title = clean_field(d.get("title") or "")
+        thumb_href = safe_nasa_url(thumb.get("href")) if thumb else None
         out.append(
             {
-                "nasa_id": d["nasa_id"],
-                "title": " ".join((d.get("title") or "").split()),
+                "nasa_id": nasa_id,
+                "title": title,
                 "credit": credit,
                 "width": w,
                 "height": h,
                 "rights": rights_of(credit),
                 "orig": orig_href,
-                "filter_text": " ".join([d.get("title") or "", " ".join(d.get("keywords") or [])]),
+                "filter_text": " ".join([title, " ".join(d.get("keywords") or [])]),
                 "description": d.get("description") or "",
                 "aurora": "aurora" in " ".join([d.get("description") or "", " ".join(d.get("keywords") or [])]).lower(),
-                "thumb": thumb["href"] if thumb else None,
+                "thumb": thumb_href,
                 "score": round(min(score(w, h, tw, th) for tw, th in TARGETS), 1),
             }
         )
@@ -1161,7 +1278,7 @@ def propose(delay: float, only: set[str] | None = None) -> dict[str, list[dict]]
                 if human is not None and (ISS_ID.match(item["title"]) or ID_TITLE.match(item["title"])):
                     caption = title_from_caption(item["description"])
                     if caption:
-                        item["title"] = caption
+                        item["title"] = clean_field(caption)
                 if not renamed and ID_TITLE.match(item["title"]):
                     filtered["(id-like title)"] = filtered.get("(id-like title)", 0) + 1
                     continue
@@ -1197,14 +1314,15 @@ def propose(delay: float, only: set[str] | None = None) -> dict[str, list[dict]]
 def write_review(proposed: dict[str, list[dict]]) -> None:
     parts = ["<!doctype html><meta charset=utf-8><title>Catalogue review</title>",
              "<style>body{font:14px system-ui;background:#111;color:#ddd}figure{display:inline-block;width:260px;margin:6px;vertical-align:top}"
-             "img{width:260px;height:146px;object-fit:cover;background:#222}figcaption{font-size:12px}</style>"]
+             "img{width:260px;height:146px;object-fit:cover;background:#222}figcaption{font-size:12px;overflow-wrap:anywhere}</style>"]
     for cat_id, items in proposed.items():
         parts.append(f"<h2>{html.escape(CATEGORIES[cat_id][0])} ({len(items)})</h2>")
         for i in items:
+            thumb = safe_nasa_url(i.get("thumb")) or ""
             parts.append(
-                f"<figure><img loading=lazy src='{html.escape(i['thumb'] or '')}'>"
+                f"<figure><img loading=lazy src='{html.escape(thumb, quote=True)}'>"
                 f"<figcaption><b>{html.escape(i['nasa_id'])}</b> · {i['width']}×{i['height']} · score {i['score']}"
-                f"<br>{html.escape(i['title'][:80])}<br><i>{html.escape(i['credit'][:80])}</i> · {i['rights']}</figcaption></figure>"
+                f"<br>{html.escape(i['title'])}<br><i>{html.escape(i['credit'])}</i> · {html.escape(str(i['rights']))}</figcaption></figure>"
             )
     (HERE / "review.html").write_text("\n".join(parts))
 

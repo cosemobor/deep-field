@@ -153,6 +153,7 @@ pub fn settings_fingerprint(s: &Settings) -> String {
         "mode": s.monitor_mode,
         "source": s.daily_source,
         "categories": s.categories,
+        "sharp_only": s.sharp_only,
         "fit": s.fit,
         "crop": s.crop_position,
     });
@@ -174,16 +175,32 @@ pub struct Engine {
     store: Store,
     http: Http,
     rt: tokio::runtime::Runtime,
+    /// When true (menu-bar app), keep using the active cached catalogue for
+    /// the current process lifetime so over-the-air updates only activate via
+    /// "Restart to update" (or next app launch).
+    staged_ota: bool,
 }
 
 impl Engine {
     pub fn new(store: Store) -> Result<Self> {
+        Self::build(store, false)
+    }
+
+    /// Engine for the desktop app: reads the active cached catalogue (plus
+    /// custom folders) without swapping it mid-session; OTA updates are staged
+    /// separately and applied on restart.
+    pub fn new_staged(store: Store) -> Result<Self> {
+        Self::build(store, true)
+    }
+
+    fn build(store: Store, staged_ota: bool) -> Result<Self> {
         Ok(Self {
             store,
             http: Http::new()?,
             rt: tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?,
+            staged_ota,
         })
     }
 
@@ -191,10 +208,15 @@ impl Engine {
         &self.store
     }
 
-    /// The catalogue (fetching a fresh copy when online).
+    /// The active catalogue (fetching a fresh copy when online unless staged OTA
+    /// mode is enabled).
     pub fn catalogue(&self) -> Catalogue {
-        self.rt
-            .block_on(fetch::load_catalogue(&self.http, &self.store))
+        if self.staged_ota {
+            fetch::cached_catalogue(&self.store)
+        } else {
+            self.rt
+                .block_on(fetch::load_catalogue(&self.http, &self.store))
+        }
     }
 
     /// Decide and apply. Must be called on the thread that owns `setter`.
@@ -527,35 +549,44 @@ impl Engine {
 
         let order = catalogue.order(&ctx.settings.categories);
         if order.is_empty() {
-            bail!("no images in the selected categories");
+            bail!("no images in the selected folders");
         }
-        // Walk the shared order; only images that fill these screens sharply
-        // are downloaded. Remember the closest miss in case none does.
-        let mut fallback: Option<&Item> = None;
+        let (pool, sharp_pool) = job_pool(&order, &targets, ctx.settings.sharp_only, job.span);
+        if pool.is_empty() {
+            bail!("no images in the selected folders are sharp on this screen");
+        }
+        if !sharp_pool {
+            // Nothing fills these screens sharply (only reached in Span mode or
+            // when sharp_only is disabled): pick the highest-quality fallback.
+            let mut candidates = pool;
+            candidates.sort_by(|a, b| {
+                fit_rank((b.width, b.height), &targets)
+                    .total_cmp(&fit_rank((a.width, a.height), &targets))
+            });
+            for item in candidates.into_iter().take(MAX_TRIES) {
+                if used.contains(&item.nasa_id) {
+                    continue;
+                }
+                tracing::info!(
+                    "nothing fills these screens sharply; using the closest, {}",
+                    item.nasa_id
+                );
+                if let Some(r) = try_ready(self.resolve_item(item, st), false) {
+                    return Ok(r);
+                }
+            }
+            return Err(
+                last_err.unwrap_or_else(|| anyhow!("nothing in the catalogue suits these screens"))
+            );
+        }
+        // Walk the sharp-only shuffled pool so every slot advances cleanly to
+        // a distinct sharp image without collapsing onto the same item.
         let mut downloads = 0;
-        for k in 0..order.len() {
-            let Some(item) = item_at(
-                catalogue,
-                &order,
-                ctx.settings,
-                ctx.ordinal,
-                job,
-                base_step,
-                random,
-                k,
-            ) else {
+        for k in 0..pool.len() {
+            let Some(item) = pick_from_pool(&pool, ctx.ordinal, job, base_step, random, k) else {
                 break;
             };
             if used.contains(&item.nasa_id) {
-                continue;
-            }
-            let dims = (item.width, item.height);
-            if !suits(dims, &targets) {
-                if fallback.is_none_or(|f| {
-                    fit_rank(dims, &targets) > fit_rank((f.width, f.height), &targets)
-                }) {
-                    fallback = Some(item);
-                }
                 continue;
             }
             if downloads == MAX_TRIES {
@@ -564,15 +595,6 @@ impl Engine {
             downloads += 1;
             let r = self.resolve_item(item, st);
             if let Some(r) = try_ready(r, true) {
-                return Ok(r);
-            }
-        }
-        if let Some(item) = fallback {
-            tracing::info!(
-                "nothing fills these screens sharply; using the closest, {}",
-                item.nasa_id
-            );
-            if let Some(r) = try_ready(self.resolve_item(item, st), false) {
                 return Ok(r);
             }
         }
@@ -935,7 +957,7 @@ impl Engine {
                     return None;
                 }
                 let dims = imaging::probe(&path).ok()?.tuple();
-                if !manual && !suits(dims, &targets(job, layout)) {
+                if !manual && settings.sharp_only && !suits(dims, &targets(job, layout)) {
                     return None;
                 }
                 let credit = self.store.credit(id).ok().flatten()?;
@@ -1045,15 +1067,13 @@ impl Engine {
             let mut out = Vec::new();
             for job in &jobs {
                 let targets = targets(job, &layout);
-                let found = (0..order.len())
-                    .map_while(|k| {
-                        item_at(
-                            &catalogue, &order, &settings, ordinal, job, base_step, random, k,
-                        )
-                    })
-                    .find(|i| {
-                        !used.contains(&i.nasa_id.as_str()) && suits((i.width, i.height), &targets)
-                    });
+                let (pool, sharp_pool) = job_pool(&order, &targets, settings.sharp_only, job.span);
+                if !sharp_pool || pool.is_empty() {
+                    continue;
+                }
+                let found = (0..pool.len())
+                    .map_while(|k| pick_from_pool(&pool, ordinal, job, base_step, random, k))
+                    .find(|i| !used.contains(&i.nasa_id.as_str()));
                 if let Some(i) = found {
                     used.push(&i.nasa_id);
                     out.push((job.rank, i.clone()));
@@ -1132,6 +1152,7 @@ impl Engine {
             return;
         }
         let catalogue = fetch::cached_catalogue(&self.store);
+        let order = catalogue.order(&settings.categories);
         let daily_like = settings.frequency == Frequency::Daily;
         for ahead in 1..=depth as i64 {
             let ordinal = slot.ordinal + ahead;
@@ -1146,12 +1167,13 @@ impl Engine {
                     continue;
                 }
                 let targets = targets(job, layout);
-                let item = (0..catalogue.order(&settings.categories).len()).find_map(|k| {
-                    catalogue
-                        .pick(&settings.categories, ordinal, job.rank, job.count, k)
-                        .filter(|i| suits((i.width, i.height), &targets))
-                });
-                let Some(item) = item else { continue };
+                let (pool, sharp_pool) = job_pool(&order, &targets, settings.sharp_only, job.span);
+                if !sharp_pool || pool.is_empty() {
+                    continue;
+                }
+                let Some(item) = pick_from_pool(&pool, ordinal, job, 0, None, 0) else {
+                    continue;
+                };
                 match self.resolve_item(item, st) {
                     Ok(r) => st.queue.push(state::Queued {
                         frequency: settings.frequency,
@@ -1186,38 +1208,57 @@ fn pick_ordinal(slot: Option<Slot>) -> i64 {
         .map_or(0, |s| s.ordinal)
 }
 
-/// The `k`-th catalogue candidate for a job: stepping through the shared
-/// order (Next), or from a random starting point.
-#[allow(clippy::too_many_arguments)]
-fn item_at<'c>(
-    catalogue: &'c Catalogue,
+/// Filter a shuffled catalogue order to images that fill every screen in
+/// `targets` sharply. Returning the sharp-only slice lets rotation advance
+/// through every sharp image in a folder without repeating after runs of
+/// non-sharp items.
+pub(crate) fn job_pool<'c>(
     order: &[&'c Item],
-    settings: &Settings,
+    targets: &[(u32, u32)],
+    sharp_only: bool,
+    span: bool,
+) -> (Vec<&'c Item>, bool) {
+    let sharp: Vec<&Item> = order
+        .iter()
+        .copied()
+        .filter(|i| suits((i.width, i.height), targets))
+        .collect();
+    if !sharp.is_empty() {
+        return (sharp, true);
+    }
+    if sharp_only && !span {
+        return (Vec::new(), true);
+    }
+    (order.to_vec(), false)
+}
+
+/// The `k`-th candidate from a job's pool: stepping cleanly through the
+/// deterministic order for scheduled/Next slots, or from a random seed.
+pub(crate) fn pick_from_pool<'c>(
+    pool: &[&'c Item],
     ordinal: i64,
     job: &Job,
     base_step: usize,
     random: Option<u64>,
     k: usize,
 ) -> Option<&'c Item> {
-    match random {
+    if pool.is_empty() {
+        return None;
+    }
+    let idx = match random {
         Some(seed) => {
-            if order.is_empty() {
-                return None;
-            }
-            let i = (seed as usize)
+            (seed as usize)
                 .wrapping_add(job.rank * 7919)
                 .wrapping_add(k)
-                % order.len();
-            Some(order[i])
+                % pool.len()
         }
-        None => catalogue.pick(
-            &settings.categories,
-            ordinal,
-            job.rank,
-            job.count,
-            base_step * job.count + k,
-        ),
-    }
+        None => {
+            let step = base_step * job.count + k;
+            (ordinal * job.count.max(1) as i64 + job.rank as i64 + step as i64)
+                .rem_euclid(pool.len() as i64) as usize
+        }
+    };
+    Some(pool[idx])
 }
 
 /// Whether a wallpaper path reported by macOS looks like a built-in Apple

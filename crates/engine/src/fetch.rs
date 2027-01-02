@@ -81,11 +81,22 @@ pub async fn library_candidate(
     ))
 }
 
-/// How often to look for a new catalogue.
+/// How often to look for a new catalogue in CLI mode.
 const CATALOGUE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+/// Summary of an over-the-air catalogue update staged on disk and ready to
+/// take effect on restart.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct CatalogueUpdate {
+    pub current_version: u32,
+    pub new_version: u32,
+    pub current_count: usize,
+    pub new_count: usize,
+}
 
 /// The catalogue: fresh from GitHub, else the last cached copy, else built in.
 pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
+    let _ = apply_staged_catalogue(store);
     let path = store.catalogue_path();
     // Check for a new catalogue at most every few hours; otherwise every
     // Next press would wait on the network.
@@ -100,7 +111,7 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
     }
     let _ = std::fs::write(&marker, b"");
     match fetch_signed_catalogue(http).await {
-        Some((text, cat)) => {
+        Ok((text, _sig, cat)) => {
             let cached = std::fs::read_to_string(&path)
                 .ok()
                 .and_then(|t| Catalogue::parse(&t).ok());
@@ -113,54 +124,200 @@ pub async fn load_catalogue(http: &Http, store: &Store) -> Catalogue {
                     chosen.version
                 );
             }
-            with_picks(chosen, store)
+            with_custom_folders(chosen, store)
         }
-        None => cached_catalogue(store),
+        Err(_) => cached_catalogue(store),
     }
 }
 
-/// Category id for the images the user added from search.
-pub const PICKS: &str = "mine";
+/// Category id for the default "My picks" folder.
+pub const PICKS: &str = store::DEFAULT_PICKS_ID;
 
-/// Add the user's own picks as the first category (when there are any).
-fn with_picks(mut cat: Catalogue, store: &Store) -> Catalogue {
-    let items = store.picks();
-    if !items.is_empty() {
-        cat.categories.insert(
-            0,
-            sources::catalogue::Category {
-                id: PICKS.into(),
-                name: "My picks".into(),
-                items,
-            },
-        );
+/// Add the user's non-empty custom folders (including migrated "My picks") as
+/// categories so rotation, Next, and Random work identically on them.
+fn with_custom_folders(mut cat: Catalogue, store: &Store) -> Catalogue {
+    let custom: Vec<sources::catalogue::Category> = store
+        .folders()
+        .into_iter()
+        .filter(|f| !f.items.is_empty())
+        .map(|f| sources::catalogue::Category {
+            id: f.id,
+            name: f.name,
+            items: f.items,
+        })
+        .collect();
+    if !custom.is_empty() {
+        let mut combined = custom;
+        combined.extend(cat.categories);
+        cat.categories = combined;
     }
     cat
 }
 
-/// Fetch the live catalogue and its signature; only a signed, valid one counts.
-async fn fetch_signed_catalogue(http: &Http) -> Option<(String, Catalogue)> {
-    let text = http.get_text(&Url::parse(CATALOGUE_URL).ok()?).await.ok()?;
-    let sig = http.get_text(&Url::parse(SIGNATURE_URL).ok()?).await.ok()?;
-    if let Err(e) = sources::catalogue::verify_signature(&text, &sig) {
-        tracing::warn!("ignoring the downloaded catalogue: {e}");
-        return None;
+/// Count distinct images across a catalogue's categories.
+pub fn unique_item_count(cat: &Catalogue) -> usize {
+    let mut seen = std::collections::HashSet::new();
+    for c in &cat.categories {
+        for i in &c.items {
+            seen.insert(i.nasa_id.as_str());
+        }
     }
+    seen.len()
+}
+
+/// Fetch the live catalogue and its signature; only a cryptographically valid
+/// copy passes.
+async fn fetch_signed_catalogue(http: &Http) -> Result<(String, String, Catalogue), SourceError> {
+    let text = http
+        .get_text(&Url::parse(CATALOGUE_URL).expect("valid"))
+        .await?;
+    let sig = http
+        .get_text(&Url::parse(SIGNATURE_URL).expect("valid"))
+        .await?;
+    sources::catalogue::verify_signature(&text, &sig)?;
+    let cat = Catalogue::parse(&text)?;
+    Ok((text, sig, cat))
+}
+
+/// Check GitHub for a newer signed catalogue and stage it on disk so the user
+/// can apply it via "Restart to update" (or on next launch).
+pub async fn check_catalogue_update(
+    http: &Http,
+    store: &Store,
+) -> Result<Option<CatalogueUpdate>, SourceError> {
+    let (text, sig, cat) = fetch_signed_catalogue(http).await?;
+    stage_verified_catalogue(
+        store,
+        &text,
+        &sig,
+        cat,
+        sources::catalogue::verify_signature,
+    )
+}
+
+fn stage_verified_catalogue<F>(
+    store: &Store,
+    text: &str,
+    sig: &str,
+    cat: Catalogue,
+    verify: F,
+) -> Result<Option<CatalogueUpdate>, SourceError>
+where
+    F: Fn(&str, &str) -> Result<(), SourceError>,
+{
+    verify(text, sig)?;
+    let active = base_catalogue(store);
+    if cat.version <= active.version {
+        return Ok(None);
+    }
+    let staged_floor = read_verified_staged(store, &verify)
+        .map(|(_, c)| c.version)
+        .unwrap_or(0);
+    if cat.version < staged_floor {
+        return Ok(staged_catalogue_update_with(store, &verify));
+    }
+    store::write_atomic(&store.staged_catalogue_sig_path(), sig.as_bytes())
+        .map_err(|e| SourceError::Parse(e.to_string()))?;
+    store::write_atomic(&store.staged_catalogue_path(), text.as_bytes())
+        .map_err(|e| SourceError::Parse(e.to_string()))?;
+    Ok(Some(CatalogueUpdate {
+        current_version: active.version,
+        new_version: cat.version,
+        current_count: unique_item_count(&active),
+        new_count: unique_item_count(&cat),
+    }))
+}
+
+fn read_verified_staged<F>(store: &Store, verify: &F) -> Option<(String, Catalogue)>
+where
+    F: Fn(&str, &str) -> Result<(), SourceError>,
+{
+    let text = std::fs::read_to_string(store.staged_catalogue_path()).ok()?;
+    let sig = std::fs::read_to_string(store.staged_catalogue_sig_path()).ok()?;
+    verify(&text, &sig).ok()?;
     let cat = Catalogue::parse(&text).ok()?;
     Some((text, cat))
 }
 
-/// The cached or built-in catalogue, without touching the network.
-pub fn cached_catalogue(store: &Store) -> Catalogue {
-    let cat = std::fs::read_to_string(store.catalogue_path())
+fn staged_catalogue_update_with<F>(store: &Store, verify: &F) -> Option<CatalogueUpdate>
+where
+    F: Fn(&str, &str) -> Result<(), SourceError>,
+{
+    let (_, staged) = read_verified_staged(store, verify)?;
+    let active = base_catalogue(store);
+    if staged.version <= active.version {
+        return None;
+    }
+    Some(CatalogueUpdate {
+        current_version: active.version,
+        new_version: staged.version,
+        current_count: unique_item_count(&active),
+        new_count: unique_item_count(&staged),
+    })
+}
+
+/// Inspect whether a valid, newer over-the-air catalogue is currently staged
+/// and waiting for restart.
+pub fn staged_catalogue_update(store: &Store) -> Option<CatalogueUpdate> {
+    staged_catalogue_update_with(store, &sources::catalogue::verify_signature)
+}
+
+fn apply_staged_catalogue_with<F>(store: &Store, verify: &F) -> Option<u32>
+where
+    F: Fn(&str, &str) -> Result<(), SourceError>,
+{
+    let staged_path = store.staged_catalogue_path();
+    let sig_path = store.staged_catalogue_sig_path();
+    if !staged_path.exists() {
+        return None;
+    }
+    let cleanup = || {
+        let _ = std::fs::remove_file(&staged_path);
+        let _ = std::fs::remove_file(&sig_path);
+    };
+    let Some((text, cat)) = read_verified_staged(store, verify) else {
+        tracing::warn!("discarding invalid staged catalogue");
+        cleanup();
+        return None;
+    };
+    let active = base_catalogue(store);
+    if cat.version <= active.version {
+        cleanup();
+        return None;
+    }
+    if let Err(e) = store::write_atomic(&store.catalogue_path(), text.as_bytes()) {
+        tracing::warn!("could not promote staged catalogue: {e}");
+        return None;
+    }
+    let _ = std::fs::write(store.catalogue_path().with_extension("checked"), b"");
+    cleanup();
+    Some(cat.version)
+}
+
+/// Promote a staged, signature-verified catalogue update into the active
+/// `catalogue.json` (called on app startup and right before "Restart to update").
+/// Returns the newly activated catalogue version if promoted.
+pub fn apply_staged_catalogue(store: &Store) -> Option<u32> {
+    apply_staged_catalogue_with(store, &sources::catalogue::verify_signature)
+}
+
+/// The active curated catalogue (cached on disk or built in), without user
+/// custom folders.
+pub fn base_catalogue(store: &Store) -> Catalogue {
+    std::fs::read_to_string(store.catalogue_path())
         .ok()
         .and_then(|t| Catalogue::parse(&t).ok())
         .map(newest)
         .unwrap_or_else(|| {
             tracing::info!("using the built-in catalogue");
             Catalogue::embedded()
-        });
-    with_picks(cat, store)
+        })
+}
+
+/// The cached or built-in catalogue with the user's custom folders included,
+/// without touching the network.
+pub fn cached_catalogue(store: &Store) -> Catalogue {
+    with_custom_folders(base_catalogue(store), store)
 }
 
 /// Decide whether a freshly downloaded (and signature-verified) catalogue
@@ -267,6 +424,66 @@ mod catalogue_tests {
         let (chosen, save) = adopt_catalogue(newer.clone(), Some(cached));
         assert_eq!(chosen.version, newer.version);
         assert!(save);
+    }
+
+    #[test]
+    fn staged_ota_catalogue_stages_refuses_tampering_and_promotes_on_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_owned()).unwrap();
+        let embedded = Catalogue::embedded();
+        let mut next = embedded.clone();
+        next.version = embedded.version + 1;
+        let next_json = serde_json::to_string(&next).unwrap();
+
+        // Real signature check rejects forged signatures.
+        assert!(
+            stage_verified_catalogue(
+                &store,
+                &next_json,
+                "forged-sig",
+                next.clone(),
+                sources::catalogue::verify_signature,
+            )
+            .is_err()
+        );
+        assert!(staged_catalogue_update(&store).is_none());
+
+        // Verified newer catalogue stages without mutating active base_catalogue yet.
+        let ok_verify = |_t: &str, sig: &str| -> Result<(), SourceError> {
+            if sig == "valid-test-sig" {
+                Ok(())
+            } else {
+                Err(SourceError::Rejected("bad sig".into()))
+            }
+        };
+        let info = stage_verified_catalogue(
+            &store,
+            &next_json,
+            "valid-test-sig",
+            next.clone(),
+            ok_verify,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(info.current_version, embedded.version);
+        assert_eq!(info.new_version, embedded.version + 1);
+        assert_eq!(base_catalogue(&store).version, embedded.version);
+        assert_eq!(
+            staged_catalogue_update_with(&store, &ok_verify)
+                .unwrap()
+                .new_version,
+            embedded.version + 1
+        );
+
+        // Promoting on restart activates v+1 and removes staged files.
+        assert_eq!(
+            apply_staged_catalogue_with(&store, &ok_verify),
+            Some(embedded.version + 1)
+        );
+        assert_eq!(base_catalogue(&store).version, embedded.version + 1);
+        assert!(!store.staged_catalogue_path().exists());
+        assert!(!store.staged_catalogue_sig_path().exists());
+        assert!(staged_catalogue_update_with(&store, &ok_verify).is_none());
     }
 
     #[tokio::test]

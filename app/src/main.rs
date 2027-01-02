@@ -43,6 +43,9 @@ const CMD_QUEUE_CAPACITY: usize = 64;
 pub(crate) enum Cmd {
     /// Check the schedule (also sent after a settings change).
     Tick,
+    /// Immediately pick and apply the current slot's wallpaper (e.g. after
+    /// switching to rotate a specific folder).
+    RotateNow,
     Next,
     Random,
     /// Set a specific Library image (all screens, or one), then reply.
@@ -77,15 +80,19 @@ pub(crate) struct Handles {
     random: MenuItem<Wry>,
     freq: Vec<(Frequency, CheckMenuItem<Wry>)>,
     freq_menu: Submenu<Wry>,
-    /// Added above Quit only when an update is available.
+    /// Added above Quit only when an app binary update is available.
     update: MenuItem<Wry>,
+    /// Added above Quit only when an over-the-air catalogue update is staged.
+    cat_update: MenuItem<Wry>,
 }
 
 pub(crate) struct AppState {
     tx: SyncSender<Cmd>,
     handles: Mutex<Option<Handles>>,
-    /// An update found by the last check, ready to install.
+    /// An app update found by the last check, ready to install.
     update: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// A newer signed catalogue staged on disk, ready to activate on restart.
+    catalogue_update: Mutex<Option<engine::fetch::CatalogueUpdate>>,
     store: Store,
 }
 
@@ -99,6 +106,9 @@ fn main() {
         .init();
 
     let store = Store::open_default().expect("cannot open the app's data folder");
+    if let Some(v) = engine::fetch::apply_staged_catalogue(&store) {
+        tracing::info!("activated over-the-air catalogue v{v}");
+    }
     let first_run = !store.root().join("settings.toml").exists();
     // Run from the disk image or a quarantined Downloads copy: launch at
     // login and updates won't work there, so ask to move it first.
@@ -122,11 +132,13 @@ fn main() {
             tx,
             handles: Mutex::new(None),
             update: Mutex::new(None),
+            catalogue_update: Mutex::new(None),
             store: store.clone(),
         })
         .invoke_handler(tauri::generate_handler![
             settings::get_view,
             settings::save_settings,
+            settings::rotate_folder,
             settings::set_login,
             settings::clear_downloads,
             settings::open_link,
@@ -136,6 +148,8 @@ fn main() {
             settings::random_image,
             settings::check_updates,
             settings::install_update,
+            settings::check_catalogue_update,
+            settings::restart_to_update_catalogue,
             settings::show_view,
             library::library_screens,
             library::library_categories,
@@ -147,6 +161,11 @@ fn main() {
             library::library_focus,
             library::library_add_pick,
             library::library_remove_pick,
+            library::library_create_folder,
+            library::library_rename_folder,
+            library::library_delete_folder,
+            library::library_folder_add,
+            library::library_folder_remove,
         ])
         .manage(library::LibraryState::new().expect("cannot start the HTTP client"))
         .register_uri_scheme_protocol("thumb", |ctx, req| {
@@ -270,6 +289,13 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             .collect::<Vec<_>>(),
     )?;
     let update = MenuItem::with_id(app, "update", "Update available", true, None::<&str>)?;
+    let cat_update = MenuItem::with_id(
+        app,
+        "cat_update",
+        "New collection — Restart to update",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit Deep Field", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
 
@@ -305,6 +331,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         freq,
         freq_menu,
         update,
+        cat_update,
     });
     Ok(())
 }
@@ -320,6 +347,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         "random" => send(Cmd::Random),
         "open" => window::open(app, "collection"),
         "update" => updater::clicked(app),
+        "cat_update" => updater::restart_for_catalogue(app),
         "quit" => app.exit(0),
         other => {
             if let Some(f) = other.strip_prefix("freq:") {
@@ -387,7 +415,7 @@ fn menu_text(s: &str) -> String {
 
 fn worker(app: AppHandle, rx: Receiver<Cmd>) {
     let state = app.state::<AppState>();
-    let engine = match Engine::new(state.store.clone()) {
+    let engine = match Engine::new_staged(state.store.clone()) {
         Ok(e) => e,
         Err(e) => {
             tracing::error!("cannot start: {e:#}");
@@ -507,7 +535,7 @@ fn pick_due(due: Vec<(Instant, Cmd)>) -> Cmd {
     }
 }
 
-/// Handle one Tick/Next/Random/Restore/Reapply.
+/// Handle one Tick/Next/Random/Restore/Reapply/RotateNow.
 fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cmd) {
     let state = app.state::<AppState>();
     let mut reply = None;
@@ -520,6 +548,7 @@ fn run_once(app: &AppHandle, engine: &Engine, setter: &MainThreadSetter, cmd: Cm
             reply = Some(r);
             (Request::Manual(Manual::Image { id, monitor }), true)
         }
+        Cmd::RotateNow => (Request::Now, true),
         Cmd::Next => {
             let step = match State::load(&state.store).manual.map(|m| m.manual) {
                 Some(Manual::Next { step }) => step + 1,

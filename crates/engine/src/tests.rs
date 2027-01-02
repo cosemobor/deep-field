@@ -814,3 +814,92 @@ fn oversized_retry_after_is_clamped_without_panicking() {
     };
     assert_eq!(retry_wait(1, Some(&small)), chrono::Duration::seconds(600));
 }
+
+#[test]
+fn job_pool_filters_to_sharp_images_and_cycles_without_repeats() {
+    let item = |id: &str, w: u32, h: u32| Item {
+        nasa_id: id.into(),
+        title: id.into(),
+        credit: "NASA".into(),
+        rights: Rights::NasaPublicDomain,
+        width: w,
+        height: h,
+    };
+    let items = [
+        item("SOFT1", 1920, 1080),
+        item("SHARP1", 5568, 3712),
+        item("SOFT2", 2048, 1365),
+        item("SHARP2", 8256, 5504),
+        item("SHARP3", 4096, 2731),
+    ];
+    let order: Vec<&Item> = items.iter().collect();
+    let mbp = [(3456, 2234)];
+    let (pool, sharp_pool) = job_pool(&order, &mbp, true, false);
+    assert!(sharp_pool);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.iter().all(|i| i.nasa_id.starts_with("SHARP")));
+
+    let job = Job {
+        rank: 0,
+        count: 1,
+        monitors: vec![mon("LAPTOP", 0.0, 0.0, 1728.0, 1117.0, 2.0)],
+        span: false,
+    };
+    let mut seen = std::collections::HashSet::new();
+    for slot in 0..3 {
+        let picked = pick_from_pool(&pool, slot, &job, 0, None, 0).unwrap();
+        seen.insert(picked.nasa_id.clone());
+    }
+    assert_eq!(
+        seen.len(),
+        3,
+        "3 consecutive slots visit all 3 sharp images"
+    );
+
+    // Folder with only non-sharp items: refused when sharp_only=true on single/per-monitor,
+    // allowed as fallback when sharp_only=false or span=true.
+    let small_only: Vec<&Item> = vec![&items[0], &items[2]];
+    let (empty, strict) = job_pool(&small_only, &mbp, true, false);
+    assert!(strict && empty.is_empty());
+
+    let (fallback, is_sharp) = job_pool(&small_only, &mbp, false, false);
+    assert!(!is_sharp && fallback.len() == 2);
+
+    let (span_fb, span_sharp) = job_pool(&small_only, &[(10240, 2880)], true, true);
+    assert!(!span_sharp && span_fb.len() == 2);
+}
+
+#[test]
+fn custom_folder_is_exposed_in_catalogue_and_rotatable() {
+    let (_d, e) = engine();
+    let folder = e.store().create_folder("Apollo Favorites").unwrap();
+    let item = |id: &str, w: u32, h: u32| Item {
+        nasa_id: id.into(),
+        title: id.into(),
+        credit: "NASA".into(),
+        rights: Rights::NasaPublicDomain,
+        width: w,
+        height: h,
+    };
+    e.store()
+        .add_to_folder(&folder.id, item("A1", 8256, 5504))
+        .unwrap();
+    e.store()
+        .add_to_folder(&folder.id, item("A2", 1600, 900))
+        .unwrap();
+    e.store()
+        .add_to_folder(&folder.id, item("A3", 5568, 3712))
+        .unwrap();
+
+    let cat = fetch::cached_catalogue(e.store());
+    let order = cat.order(std::slice::from_ref(&folder.id));
+    assert_eq!(order.len(), 3);
+    let (pool, sharp) = job_pool(&order, &[(3456, 2234)], true, false);
+    assert!(sharp);
+    assert_eq!(pool.len(), 2);
+
+    let mut s = Settings::default();
+    let fp1 = settings_fingerprint(&s);
+    s.sharp_only = false;
+    assert_ne!(fp1, settings_fingerprint(&s));
+}

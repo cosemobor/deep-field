@@ -31,18 +31,89 @@ fn update_url_allowed(u: &Url) -> bool {
             .starts_with("/cosemobor/deep-field/releases/download/")
 }
 
-/// Start the background schedule.
+/// How often to check GitHub for a newer signed catalogue over the air.
+const CATALOGUE_CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
+
+/// Start the background schedules (app releases + over-the-air catalogue updates).
 pub fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app_bin = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(30)).await;
         loop {
-            if let Err(e) = check_now(&app).await {
+            if let Err(e) = check_now(&app_bin).await {
                 tracing::info!("update check failed: {e}");
             }
             tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
         }
     });
+
+    // If a staged catalogue is already waiting on disk, surface it immediately.
+    if let Some(staged) = engine::fetch::staged_catalogue_update(&app.state::<AppState>().store) {
+        announce_catalogue_update(app, staged);
+    }
+
+    let app_cat = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        loop {
+            if let Err(e) = check_catalogue_now(&app_cat).await {
+                tracing::info!("catalogue update check failed: {e}");
+            }
+            tokio::time::sleep(CATALOGUE_CHECK_EVERY).await;
+        }
+    });
+}
+
+/// Check GitHub for a newer signed catalogue, stage it on disk, and announce
+/// it in the menu bar and window without mutating the running session.
+pub async fn check_catalogue_now(
+    app: &AppHandle,
+) -> Result<Option<engine::fetch::CatalogueUpdate>, String> {
+    let store = app.state::<AppState>().store.clone();
+    let http = sources::Http::new().map_err(|e| e.to_string())?;
+    let found = engine::fetch::check_catalogue_update(&http, &store)
+        .await
+        .map_err(|e| e.to_string())?;
+    let effective = found.or_else(|| engine::fetch::staged_catalogue_update(&store));
+    if let Some(ref info) = effective {
+        tracing::info!(
+            "catalogue update staged: v{} -> v{} ({} -> {} images)",
+            info.current_version,
+            info.new_version,
+            info.current_count,
+            info.new_count
+        );
+        announce_catalogue_update(app, info.clone());
+    } else {
+        *app.state::<AppState>().catalogue_update.lock().unwrap() = None;
+    }
+    Ok(effective)
+}
+
+fn announce_catalogue_update(app: &AppHandle, info: engine::fetch::CatalogueUpdate) {
+    let label = if info.new_count > info.current_count {
+        let added = info.new_count - info.current_count;
+        format!(
+            "New collection (v{} · +{added} images) — Restart to update",
+            info.new_version
+        )
+    } else {
+        format!("New collection (v{}) — Restart to update", info.new_version)
+    };
+    *app.state::<AppState>().catalogue_update.lock().unwrap() = Some(info);
+    show_cat_in_menu(app, &label);
+    window::changed(app);
+}
+
+/// Promote any staged over-the-air catalogue and restart the app to activate it.
+pub fn restart_for_catalogue(app: &AppHandle) {
+    let store = &app.state::<AppState>().store;
+    if let Some(v) = engine::fetch::apply_staged_catalogue(store) {
+        tracing::info!("promoted staged catalogue v{v}; restarting");
+    } else {
+        tracing::info!("restarting to apply catalogue update");
+    }
+    app.restart();
 }
 
 /// Check now; remember and announce an update if there is one.
@@ -73,7 +144,7 @@ pub async fn check_now(app: &AppHandle) -> Result<Option<String>, String> {
     Ok(Some(version))
 }
 
-/// Put (or relabel) the update item just above Quit.
+/// Put (or relabel) the app update item just above Quit.
 fn show_in_menu(app: &AppHandle, text: &str) {
     let Some(h) = handles(app) else { return };
     let _ = h.update.set_text(text);
@@ -85,6 +156,21 @@ fn show_in_menu(app: &AppHandle, text: &str) {
     if !present {
         let len = h.menu.items().map(|i| i.len()).unwrap_or(0);
         let _ = h.menu.insert(&h.update, len.saturating_sub(1));
+    }
+}
+
+/// Put (or relabel) the OTA catalogue update item just above Quit.
+fn show_cat_in_menu(app: &AppHandle, text: &str) {
+    let Some(h) = handles(app) else { return };
+    let _ = h.cat_update.set_text(text);
+    let present = h
+        .menu
+        .items()
+        .map(|items| items.iter().any(|i| i.id() == h.cat_update.id()))
+        .unwrap_or(false);
+    if !present {
+        let len = h.menu.items().map(|i| i.len()).unwrap_or(0);
+        let _ = h.menu.insert(&h.cat_update, len.saturating_sub(1));
     }
 }
 

@@ -17,7 +17,8 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, Utc};
 use imaging::FitMode;
@@ -155,6 +156,11 @@ impl Store {
     }
     pub fn renders_dir(&self) -> PathBuf {
         self.root.join("renders")
+    }
+    /// Hardlinked aliases with unique filenames, used when re-applying an image
+    /// so macOS cannot cache-hit and skip the update.
+    pub fn active_dir(&self) -> PathBuf {
+        self.root.join("active")
     }
     pub fn catalogue_path(&self) -> PathBuf {
         self.root.join("catalogue.json")
@@ -384,6 +390,29 @@ impl Store {
             .join(format!("{}.{ext}", safe_name(image_id)))
     }
 
+    /// Locate the downloaded original for `image_id` on disk, if still present.
+    pub fn find_original(&self, image_id: &str) -> Option<PathBuf> {
+        if let Some(url) = self.image_url(image_id) {
+            let path = url.split(['?', '#']).next().unwrap_or(&url);
+            let p = self.original_path(image_id, path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        let stem = safe_name(image_id);
+        let prefix = format!("{stem}.");
+        fs::read_dir(self.originals_dir())
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .find(|p| {
+                p.is_file()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with(&prefix) && !n.ends_with(".tmp"))
+            })
+    }
+
     /// Delete every original except those in `keep` (the current image, so it
     /// can be re-rendered when monitors change). Returns bytes freed.
     pub fn prune_originals(&self, keep: &[PathBuf]) -> Result<u64, StoreError> {
@@ -395,6 +424,62 @@ impl Store {
             }
         }
         Ok(freed)
+    }
+
+    // ---- active aliases (fresh paths for forced macOS re-apply) ----
+
+    /// Create a hardlink (falling back to copy) in `active/` with a strictly
+    /// unique filename pointing to `source`. Passing a brand-new URL prevents
+    /// macOS `NSWorkspace` / `WallpaperAgent` from cache-hitting and silently
+    /// ignoring a re-apply of the same wallpaper after a display change.
+    pub fn reapply_alias(&self, source: &Path, monitor: &str) -> Result<PathBuf, StoreError> {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let dir = self.active_dir();
+        fs::create_dir_all(&dir).map_err(io(&dir))?;
+        let stem = source
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(safe_name)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "wallpaper".into());
+        let ext = source
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| e.len() <= 5)
+            .unwrap_or("img")
+            .to_ascii_lowercase();
+        let ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        let mon: String = safe_name(monitor).chars().take(8).collect();
+        let alias = dir.join(format!("{stem}-{mon}-{ms:x}-{seq}.{ext}"));
+        if fs::hard_link(source, &alias).is_err() {
+            fs::copy(source, &alias).map_err(io(&alias))?;
+        }
+        Ok(alias)
+    }
+
+    /// Delete hardlinked re-apply aliases not in `in_use`. Missing folder is a
+    /// no-op. Removes the empty `active/` directory when nothing remains.
+    pub fn prune_active(&self, in_use: &[PathBuf]) -> Result<usize, StoreError> {
+        let dir = self.active_dir();
+        let Ok(rd) = fs::read_dir(&dir) else {
+            return Ok(0);
+        };
+        let mut deleted = 0;
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.is_file()
+                && !in_use.iter().any(|u| same_file(u, &p))
+                && fs::remove_file(&p).is_ok()
+            {
+                deleted += 1;
+            }
+        }
+        let _ = fs::remove_dir(&dir);
+        Ok(deleted)
     }
 
     // ---- renders ----
@@ -646,5 +731,29 @@ mod tests {
         let long_b = format!("{}b", "x".repeat(150));
         assert_ne!(safe_name(&long_a), safe_name(&long_b));
         assert!(safe_name(&long_a).len() <= 109);
+    }
+
+    #[test]
+    fn find_original_and_reapply_aliases() {
+        let (_d, s) = store();
+        let orig = s.original_path("PIA999", "/image/PIA999/PIA999~orig.jpg");
+        fs::write(&orig, b"image-bytes").unwrap();
+        assert_eq!(s.find_original("PIA999"), Some(orig.clone()));
+        assert_eq!(s.find_original("MISSING"), None);
+
+        let a1 = s.reapply_alias(&orig, "MON-A").unwrap();
+        let a2 = s.reapply_alias(&orig, "MON-A").unwrap();
+        assert_ne!(a1, orig);
+        assert_ne!(a2, a1);
+        assert!(a1.starts_with(s.active_dir()));
+        assert_eq!(fs::read(&a1).unwrap(), b"image-bytes");
+
+        let deleted = s.prune_active(std::slice::from_ref(&a2)).unwrap();
+        assert_eq!(deleted, 1);
+        assert!(!a1.exists());
+        assert!(a2.exists());
+
+        assert_eq!(s.prune_active(&[]).unwrap(), 1);
+        assert!(!s.active_dir().exists());
     }
 }

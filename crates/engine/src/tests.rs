@@ -193,7 +193,16 @@ fn same_mode_sets_the_original_on_every_screen() {
         .map(|j| (j, r.clone()))
         .collect();
     let shown = e
-        .apply(&s, &l, &Settings::default(), &chosen, false, None, None)
+        .apply(
+            &s,
+            &l,
+            &Settings::default(),
+            &chosen,
+            false,
+            None,
+            None,
+            false,
+        )
         .unwrap();
     let set = s.set.borrow();
     assert_eq!(set.len(), 2);
@@ -217,8 +226,17 @@ fn small_image_is_fitted_not_cropped() {
     let s = FakeSetter::new(l.clone());
     let r = ready(d.path(), "PIA14417", 2800, 1400);
     let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r)];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     assert_eq!(s.set.borrow()[0].2, Scaling::Fit);
 }
 
@@ -232,8 +250,17 @@ fn per_monitor_mode_sets_each_screen_its_own_image() {
         (js[0].clone(), ready(d.path(), "A", 6000, 2000)),
         (js[1].clone(), ready(d.path(), "B", 4000, 3000)),
     ];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     let set = s.set.borrow();
     assert_eq!(set[0].0, "ULTRAWIDE");
     assert!(set[0].1.ends_with("A.png"));
@@ -249,8 +276,17 @@ fn span_mode_writes_one_exact_size_slice_per_screen() {
     let s = FakeSetter::new(l.clone());
     let r = ready(d.path(), "PANO", 3000, 700);
     let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     let set = s.set.borrow();
     assert_eq!(set.len(), 2);
     for (id, path, _) in set.iter() {
@@ -269,7 +305,16 @@ fn dry_run_sets_nothing_and_writes_nothing() {
     let r = ready(d.path(), "PANO", 3000, 700);
     let chosen = vec![(jobs(&l, MonitorMode::Span).remove(0), r)];
     let shown = e
-        .apply(&s, &l, &Settings::default(), &chosen, true, None, None)
+        .apply(
+            &s,
+            &l,
+            &Settings::default(),
+            &chosen,
+            true,
+            None,
+            None,
+            false,
+        )
         .unwrap();
     assert_eq!(shown[0].screens.len(), 2);
     assert!(s.set.borrow().is_empty());
@@ -337,11 +382,18 @@ fn laptop() -> Layout {
     }
 }
 
+fn external_only() -> Layout {
+    Layout {
+        monitors: vec![mon("ULTRAWIDE", 0.0, 0.0, 5120.0, 1440.0, 1.0)],
+    }
+}
+
 /// Apply `r` as the current wallpaper and record it as this slot's change
 /// under `settings`.
 fn show(e: &Engine, s: &FakeSetter, l: &Layout, settings: &Settings, r: &Ready) {
     let chosen = vec![(jobs(l, settings.monitor_mode).remove(0), r.clone())];
-    e.apply(s, l, settings, &chosen, false, None, None).unwrap();
+    e.apply(s, l, settings, &chosen, false, None, None, false)
+        .unwrap();
     State {
         applied: Some(state::Applied {
             slot: Slot::now(settings.frequency).map(|s| s.id()),
@@ -447,14 +499,32 @@ fn a_chosen_focus_crops_a_copy_and_centre_uses_the_original() {
     let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
 
     // Centred (the default): the original, scaled by macOS.
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().1, r.path);
 
     // Focus on the left: a screen-sized copy of that part.
     e.store().set_focus("WIDE", Some((0.0, 0.5))).unwrap();
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
     assert!(path.starts_with(e.store().renders_dir()));
     assert_eq!(scaling, Scaling::Fill);
@@ -465,8 +535,17 @@ fn a_chosen_focus_crops_a_copy_and_centre_uses_the_original() {
 
     // Back to centre: the original again.
     e.store().set_focus("WIDE", None).unwrap();
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().1, r.path);
 }
 
@@ -479,8 +558,17 @@ fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
     let r = ready(d.path(), "SMALL", 1600, 1000);
     let chosen = vec![(jobs(&l, MonitorMode::Same).remove(0), r.clone())];
 
-    e.apply(&s, &l, &Settings::default(), &chosen, false, None, None)
-        .unwrap();
+    e.apply(
+        &s,
+        &l,
+        &Settings::default(),
+        &chosen,
+        false,
+        None,
+        None,
+        false,
+    )
+    .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().2, Scaling::Fit);
 
     // Picked by hand: Fill, enlarged.
@@ -492,6 +580,7 @@ fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
         false,
         None,
         Some("SMALL"),
+        false,
     )
     .unwrap();
     assert_eq!(s.set.borrow().last().unwrap().2, Scaling::Fill);
@@ -506,6 +595,7 @@ fn a_hand_picked_small_image_fills_the_screen_from_the_chosen_part() {
         false,
         None,
         Some("SMALL"),
+        false,
     )
     .unwrap();
     let (_, path, scaling) = s.set.borrow().last().unwrap().clone();
@@ -549,7 +639,8 @@ fn restore_puts_our_image_back_after_macos_resets_a_screen() {
         assert_eq!(s.set.borrow().len(), before);
 
         // Same screens, same slot, but macOS swapped the picture. A plain
-        // heartbeat doesn't notice; a restore puts the same image back.
+        // heartbeat doesn't notice; a restore puts the same image back via a
+        // fresh alias path so macOS cannot cache-skip it.
         macos_resets(&s, &l);
         match e.run(&s, Request::Scheduled, &Options::default()).unwrap() {
             Outcome::Skipped(_) => {}
@@ -559,7 +650,12 @@ fn restore_puts_our_image_back_after_macos_resets_a_screen() {
             Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
             o => panic!("{frequency:?}: {o:?}"),
         }
-        assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+        let applied_path = s.set.borrow().last().unwrap().1.clone();
+        assert!(applied_path.starts_with(e.store().active_dir()));
+        assert_eq!(
+            std::fs::read(&applied_path).unwrap(),
+            std::fs::read(&r.path).unwrap()
+        );
     }
 }
 
@@ -580,7 +676,7 @@ fn restore_does_nothing_before_the_first_wallpaper() {
 }
 
 #[test]
-fn reapply_sets_our_image_again_even_when_macos_says_it_is_showing() {
+fn reapply_uses_fresh_alias_path_even_when_macos_reports_stale_path() {
     let (d, e) = engine();
     let l = laptop();
     let s = FakeSetter::new(l.clone());
@@ -592,11 +688,114 @@ fn reapply_sets_our_image_again_even_when_macos_says_it_is_showing() {
     e.store().save_settings(&settings).unwrap();
     let r = ready(d.path(), "BIG", 3600, 2400);
     show(&e, &s, &l, &settings, &r);
-    let before = s.set.borrow().len();
+    let first_path = s.set.borrow().last().unwrap().1.clone();
+
     match e.run(&s, Request::Reapply, &Options::default()).unwrap() {
         Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
         o => panic!("{o:?}"),
     }
-    assert!(s.set.borrow().len() > before);
-    assert_eq!(s.set.borrow().last().unwrap().1, r.path);
+    let second_path = s.set.borrow().last().unwrap().1.clone();
+    assert_ne!(
+        second_path, first_path,
+        "reapply must pass a brand-new URL so macOS doesn't silently no-op"
+    );
+    assert!(second_path.starts_with(e.store().active_dir()));
+    assert_eq!(
+        std::fs::read(&second_path).unwrap(),
+        std::fs::read(&r.path).unwrap()
+    );
+}
+
+#[test]
+fn clamshell_swap_and_frequency_off_layout_change_keep_the_wallpaper() {
+    let (_d, e) = engine();
+    let ext = external_only();
+    let settings = Settings {
+        frequency: Frequency::Off,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    let orig_dir = e.store().originals_dir();
+    let r = ready(&orig_dir, "BIG", 5568, 3712);
+    let s = FakeSetter::new(ext.clone());
+    show(&e, &s, &ext, &settings, &r);
+
+    // Unplug external and open MacBook Pro (different monitor UUID, frequency Off):
+    // even a plain Scheduled check notices the layout change and keeps BIG.
+    let lap = laptop();
+    let s2 = FakeSetter::new(lap.clone());
+    assert!(e.needs_safety_restore(&s2));
+    match e.run(&s2, Request::Scheduled, &Options::default()).unwrap() {
+        Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "BIG"),
+        o => panic!("{o:?}"),
+    }
+    assert_eq!(s2.set.borrow().last().unwrap().0, "LAPTOP");
+}
+
+#[test]
+fn focus_cropped_wallpaper_survives_display_change_without_network() {
+    let (_d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let settings = Settings {
+        frequency: Frequency::Off,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    let orig_dir = e.store().originals_dir();
+    let r = ready(&orig_dir, "WIDE", 6000, 3000);
+    e.store().set_focus("WIDE", Some((0.1, 0.5))).unwrap();
+    show(&e, &s, &l, &settings, &r);
+    assert!(
+        s.set
+            .borrow()
+            .last()
+            .unwrap()
+            .1
+            .starts_with(e.store().renders_dir())
+    );
+
+    // Unplug / plug-in triggers Reapply: must find the original in originals/
+    // and re-apply the same cropped image cleanly offline.
+    match e.run(&s, Request::Reapply, &Options::default()).unwrap() {
+        Outcome::Applied(shown) => assert_eq!(shown[0].credit.title, "WIDE"),
+        o => panic!("{o:?}"),
+    }
+}
+
+#[test]
+fn deleted_file_and_apple_default_trigger_safety_restore_but_user_photo_does_not() {
+    let (d, e) = engine();
+    let l = laptop();
+    let s = FakeSetter::new(l.clone());
+    let settings = Settings {
+        frequency: Frequency::Off,
+        queue_depth: 0,
+        ..Settings::default()
+    };
+    e.store().save_settings(&settings).unwrap();
+    let r = ready(d.path(), "BIG", 3600, 2400);
+    show(&e, &s, &l, &settings, &r);
+    assert!(!e.needs_safety_restore(&s));
+
+    // macOS reverted to Apple's built-in wallpaper: safety check fires.
+    macos_resets(&s, &l);
+    assert!(e.needs_safety_restore(&s));
+
+    // User picked their own existing photo from ~/Pictures: safety check stays quiet.
+    let user_photo = d.path().join("family.jpg");
+    std::fs::write(&user_photo, b"jpg").unwrap();
+    s.set
+        .borrow_mut()
+        .push(("LAPTOP".into(), user_photo, Scaling::Fill));
+    assert!(!e.needs_safety_restore(&s));
+
+    // If macOS points to a deleted file, was_reset / safety restore catches it.
+    s.set
+        .borrow_mut()
+        .push(("LAPTOP".into(), d.path().join("deleted.jpg"), Scaling::Fill));
+    assert!(e.needs_safety_restore(&s));
+    assert!(e.was_reset(&s, &l));
 }

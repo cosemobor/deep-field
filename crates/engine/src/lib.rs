@@ -26,7 +26,7 @@ use sha2::{Digest, Sha256};
 use sources::catalogue::{Catalogue, Item};
 use sources::{Credit, Http, SourceError, SourceKind};
 use store::{AppliedRender, DailySource, HistoryEntry, MonitorMode, Settings, Store};
-use wallpaper::{Scaling, WallpaperSetter};
+use wallpaper::{Scaling, WallpaperError, WallpaperSetter};
 
 pub use fetch::Ready;
 pub use state::{Manual, State};
@@ -233,7 +233,9 @@ impl Engine {
         }
         let sfp = settings_fingerprint(&settings);
         let lfp = layout.fingerprint();
+        let layout_changed = st.applied.as_ref().is_some_and(|a| a.layout_fp != lfp);
         let mut keep_current = false;
+        let mut force_fresh_path = false;
         // Next and Random never re-show what is on screen at the press.
         let mut avoid: Vec<String> = Vec::new();
         match &req {
@@ -241,7 +243,7 @@ impl Engine {
                 let reset = st.applied.is_some()
                     && (req == Request::Reapply
                         || (req == Request::Restore && self.was_reset(setter, &layout)));
-                if !reset {
+                if !reset && !layout_changed {
                     if slot.is_none() {
                         return Ok(Outcome::Skipped("automatic changes are off".into()));
                     }
@@ -260,7 +262,7 @@ impl Engine {
                     // schedule starts at its next change.
                     let freq_changed = a.frequency.is_some_and(|f| f != settings.frequency);
                     let slot_changed = slot.is_some() && a.slot != slot_id && !freq_changed;
-                    let changed = a.settings_fp != sfp || a.layout_fp != lfp;
+                    let changed = a.settings_fp != sfp || layout_changed;
                     if !slot_changed && !changed && !reset {
                         if freq_changed {
                             st.applied = Some(state::Applied {
@@ -281,6 +283,7 @@ impl Engine {
                             tracing::info!("settings or screens changed; re-applying");
                         }
                         keep_current = true;
+                        force_fresh_path = reset || layout_changed;
                     }
                 }
             }
@@ -365,6 +368,7 @@ impl Engine {
             opts.dry_run,
             slot_id.clone(),
             picked,
+            force_fresh_path,
         )?;
         if opts.dry_run {
             return Ok(Outcome::Applied(shown));
@@ -638,12 +642,13 @@ impl Engine {
         dry_run: bool,
         slot: Option<String>,
         picked: Option<&str>,
+        fresh_alias: bool,
     ) -> Result<Vec<Shown>> {
         let mut shown = Vec::new();
-        let mut sets: Vec<(AppliedRender, Scaling)> = Vec::new();
+        let mut sets: Vec<(usize, AppliedRender, Scaling)> = Vec::new();
         let mut rounds: Vec<HistoryEntry> = Vec::new();
         let now = Utc::now();
-        for (job, ready) in chosen {
+        for (round_idx, (job, ready)) in chosen.iter().enumerate() {
             let mut s = Shown {
                 id: ready.id.clone(),
                 credit: ready.credit.clone(),
@@ -718,24 +723,55 @@ impl Engine {
                     ));
                 }
             }
+            if !dry_run && fresh_alias {
+                for (r, _) in &mut renders {
+                    r.path = self.store.reapply_alias(&r.path, &r.monitor)?;
+                }
+            }
             rounds.push(HistoryEntry {
                 applied_at: now,
                 slot: slot.clone(),
                 image_id: ready.id.clone(),
                 renders: renders.iter().map(|(r, _)| r.clone()).collect(),
             });
-            sets.extend(renders);
+            for (r, scaling) in renders {
+                sets.push((round_idx, r, scaling));
+            }
             shown.push(s);
         }
         if dry_run {
             return Ok(shown);
         }
-        for (r, scaling) in &sets {
-            setter
-                .set(&r.monitor, &r.path, *scaling)
-                .with_context(|| format!("setting the wallpaper on {}", short(&r.monitor)))?;
+        let mut applied_sets: Vec<(usize, AppliedRender, Scaling)> = Vec::new();
+        let mut last_gone: Option<anyhow::Error> = None;
+        for (round_idx, r, scaling) in sets {
+            match setter.set(&r.monitor, &r.path, scaling) {
+                Ok(()) => applied_sets.push((round_idx, r, scaling)),
+                Err(WallpaperError::MonitorGone(id)) => {
+                    tracing::info!("screen {} disconnected mid-apply; skipping", short(&id));
+                    last_gone = Some(WallpaperError::MonitorGone(id.clone()).into());
+                }
+                Err(e) => {
+                    return Err(e).with_context(|| {
+                        format!("setting the wallpaper on {}", short(&r.monitor))
+                    });
+                }
+            }
         }
-        confirm(setter, &sets);
+        if applied_sets.is_empty()
+            && let Some(e) = last_gone
+        {
+            return Err(e);
+        }
+        confirm(&self.store, setter, &mut applied_sets);
+        // Reflect any fresh retry path chosen by `confirm` in the history entry.
+        for (round_idx, r, _) in &applied_sets {
+            if let Some(entry) = rounds.get_mut(*round_idx)
+                && let Some(existing) = entry.renders.iter_mut().find(|x| x.monitor == r.monitor)
+            {
+                existing.path = r.path.clone();
+            }
+        }
         for ((_, ready), entry) in chosen.iter().zip(&rounds) {
             self.store.save_credit(&ready.id, &ready.credit)?;
             self.store.append_history(entry)?;
@@ -788,8 +824,8 @@ impl Engine {
         Ok(out)
     }
 
-    /// Delete what is no longer needed: old originals, unused span renders and
-    /// macOS's own old wallpaper copies.
+    /// Delete what is no longer needed: old originals, unused span renders,
+    /// old re-apply aliases, and macOS's own old wallpaper copies.
     fn cleanup(&self, st: &State, chosen: &[(Job, Ready)]) -> Result<()> {
         let history = self.store.history()?;
         let mut keep: Vec<PathBuf> = chosen.iter().map(|(_, r)| r.path.clone()).collect();
@@ -802,6 +838,11 @@ impl Engine {
                 rounds.push(e.applied_at);
             }
             keep.extend(e.renders.iter().map(|r| r.path.clone()));
+            // Keep the underlying original even when history points to a
+            // cropped render or a re-apply hardlink alias.
+            if let Some(orig) = self.store.find_original(&e.image_id) {
+                keep.push(orig);
+            }
         }
         keep.extend(st.queue.iter().chain(&st.ready).map(|q| q.path.clone()));
         self.store.prune_originals(&keep)?;
@@ -812,6 +853,7 @@ impl Engine {
             self.store.prune_renders(&keep, 0, Duration::ZERO)?;
             let _ = std::fs::remove_dir(&renders); // only succeeds when empty
         }
+        let _ = self.store.prune_active(&keep);
         // Thumbnails only for recent images.
         let mut ids: Vec<String> = Vec::new();
         for e in history.iter().rev() {
@@ -834,9 +876,24 @@ impl Engine {
         Ok(())
     }
 
+    /// The original image file for a history entry (handles direct originals,
+    /// cropped/spanned renders, and hardlinked `active/` aliases).
+    fn original_for_entry(&self, entry: &HistoryEntry) -> Option<PathBuf> {
+        let renders = self.store.renders_dir();
+        let active = self.store.active_dir();
+        if let Some(p) = entry.renders.iter().find_map(|r| {
+            (!r.path.starts_with(&renders) && !r.path.starts_with(&active) && r.path.is_file())
+                .then(|| r.path.clone())
+        }) {
+            return Some(p);
+        }
+        self.store.find_original(&entry.image_id)
+    }
+
     /// For each job, the image already on its screens, if it can stay:
     /// the original is still on disk, it is still in the selected
-    /// categories, and it suits the screens (or was chosen by hand).
+    /// categories (for automatic picks), and it suits the screens (or was
+    /// chosen by hand).
     fn current_picks(
         &self,
         jobs: &[Job],
@@ -845,27 +902,38 @@ impl Engine {
         manual: bool,
     ) -> Vec<Option<Ready>> {
         let history = self.store.history().unwrap_or_default();
-        let last = history.last().map(|e| e.applied_at);
-        let round: Vec<&HistoryEntry> = history
-            .iter()
-            .filter(|e| Some(e.applied_at) == last)
-            .collect();
         let catalogue = fetch::cached_catalogue(&self.store);
         let all = catalogue.order(&[]);
         let allowed = catalogue.order(&settings.categories);
-        let renders = self.store.renders_dir();
+        let single_job = jobs.len() == 1;
         jobs.iter()
             .map(|job| {
-                let (entry, path) = round.iter().find_map(|e| {
-                    e.renders
+                // Prefer the most recent entry applied to one of this job's
+                // monitors (survives single-screen manual sets and unplugs).
+                let matched = history.iter().rev().find_map(|e| {
+                    let hits_monitor = e
+                        .renders
                         .iter()
-                        .find(|r| job.monitors.iter().any(|m| m.id == r.monitor))
-                        .filter(|r| !r.path.starts_with(&renders) && r.path.exists())
-                        .map(|r| (*e, r.path.clone()))
+                        .any(|r| job.monitors.iter().any(|m| m.id == r.monitor));
+                    if !hits_monitor {
+                        return None;
+                    }
+                    Some((e, self.original_for_entry(e)?))
+                });
+                // In Same / Span mode, a clamshell swap (external <-> built-in)
+                // replaces the monitor UUID completely: fall back to the most
+                // recent image rather than losing the wallpaper.
+                let (entry, path) = matched.or_else(|| {
+                    single_job.then(|| {
+                        history
+                            .iter()
+                            .rev()
+                            .find_map(|e| Some((e, self.original_for_entry(e)?)))
+                    })?
                 })?;
                 let id = &entry.image_id;
                 let in_catalogue = all.iter().any(|i| &i.nasa_id == id);
-                if in_catalogue && !allowed.iter().any(|i| &i.nasa_id == id) {
+                if !manual && in_catalogue && !allowed.iter().any(|i| &i.nasa_id == id) {
                     return None;
                 }
                 let dims = imaging::probe(&path).ok()?.tuple();
@@ -883,13 +951,41 @@ impl Engine {
             .collect()
     }
 
-    /// Whether any screen shows something we never set (macOS's own picture
-    /// after a monitor change, typically).
+    /// Whether any screen shows something we never set — or a file that was
+    /// deleted or is a directory (which causes macOS to fall back to its own
+    /// default wallpaper).
     fn was_reset(&self, setter: &dyn WallpaperSetter, layout: &Layout) -> bool {
         let history = self.store.history().unwrap_or_default();
         layout.monitors.iter().any(|m| {
-            let current: Vec<PathBuf> = setter.current(&m.id).ok().flatten().into_iter().collect();
-            images_showing(&history, &current).is_empty()
+            let Some(path) = setter.current(&m.id).ok().flatten() else {
+                return true;
+            };
+            !path.exists() || path.is_dir() || images_showing(&history, &[path]).is_empty()
+        })
+    }
+
+    /// Periodic safety check for the menu-bar app: returns true when Deep Field
+    /// has already set a wallpaper and either the connected display layout
+    /// changed since our last apply, or macOS reverted any screen to a built-in
+    /// Apple wallpaper / missing file. Leaves a user's own custom photo alone.
+    pub fn needs_safety_restore(&self, setter: &dyn WallpaperSetter) -> bool {
+        let st = State::load(&self.store);
+        let Some(applied) = st.applied else {
+            return false;
+        };
+        let Ok(layout) = setter.layout() else {
+            return false;
+        };
+        if layout.monitors.is_empty() {
+            return false;
+        }
+        if applied.layout_fp != layout.fingerprint() {
+            return true;
+        }
+        layout.monitors.iter().any(|m| match setter.current(&m.id) {
+            Ok(Some(p)) => is_system_default_path(&p),
+            Ok(None) => true,
+            Err(_) => false,
         })
     }
 
@@ -1126,33 +1222,54 @@ fn item_at<'c>(
     }
 }
 
-/// macOS sometimes applies wallpapers late (or not at all on some Tahoe
-/// builds): read back and retry once, warning rather than failing.
-fn confirm(setter: &dyn WallpaperSetter, sets: &[(AppliedRender, Scaling)]) {
-    for (r, scaling) in sets {
-        let shows = || {
+/// Whether a wallpaper path reported by macOS looks like a built-in Apple
+/// default wallpaper, a folder, or a missing file.
+pub fn is_system_default_path(path: &std::path::Path) -> bool {
+    let s = path.to_string_lossy();
+    s.starts_with("/System/Library/")
+        || s.starts_with("/Library/Desktop Pictures/")
+        || path.is_dir()
+        || !path.exists()
+}
+
+/// macOS sometimes applies wallpapers late (or silently ignores a cached URL on
+/// recent macOS releases): read back and retry once with a fresh alias path,
+/// warning rather than failing.
+fn confirm(
+    store: &Store,
+    setter: &dyn WallpaperSetter,
+    sets: &mut [(usize, AppliedRender, Scaling)],
+) {
+    for (_, r, scaling) in sets {
+        let shows = |expected: &std::path::Path| {
             setter
                 .current(&r.monitor)
                 .ok()
                 .flatten()
-                .is_some_and(|p| same_file(&p, &r.path))
+                .is_some_and(|p| same_file(&p, expected))
         };
         // Poll briefly: usually confirmed at once, sometimes ~0.1-0.5 s later.
         let ok = (0..20).any(|i| {
             if i > 0 {
                 std::thread::sleep(Duration::from_millis(100));
             }
-            shows()
+            shows(&r.path)
         });
         if !ok {
-            let _ = setter.set(&r.monitor, &r.path, *scaling);
-            std::thread::sleep(Duration::from_millis(500));
-            if !shows() {
-                tracing::warn!(
-                    "macOS hasn't confirmed the new wallpaper on {} yet; it may appear shortly",
-                    short(&r.monitor)
-                );
+            let retry_path = store
+                .reapply_alias(&r.path, &r.monitor)
+                .unwrap_or_else(|_| r.path.clone());
+            if setter.set(&r.monitor, &retry_path, *scaling).is_ok() {
+                std::thread::sleep(Duration::from_millis(500));
+                if shows(&retry_path) {
+                    r.path = retry_path;
+                    continue;
+                }
             }
+            tracing::warn!(
+                "macOS hasn't confirmed the new wallpaper on {} yet; it may appear shortly",
+                short(&r.monitor)
+            );
         }
     }
 }

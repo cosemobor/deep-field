@@ -441,6 +441,7 @@ fn print_settings(s: &store::Settings) {
             s.categories.join(",")
         }
     );
+    println!("  sharp-only    {}", s.sharp_only);
     println!("  crop          {} (span only)", s.crop_position);
     println!("  queue-depth   {}", s.queue_depth);
 }
@@ -507,6 +508,13 @@ fn config(store: &Store, key: Option<String>, value: Option<String>) -> Result<(
                 ids
             }
         }
+        "sharp-only" => {
+            s.sharp_only = match v.as_str() {
+                "true" | "on" | "yes" | "1" => true,
+                "false" | "off" | "no" | "0" => false,
+                _ => bail!("sharp-only is one of: on, off"),
+            }
+        }
         "crop" => {
             let c: f64 = v
                 .parse()
@@ -515,7 +523,7 @@ fn config(store: &Store, key: Option<String>, value: Option<String>) -> Result<(
         }
         "queue-depth" => s.queue_depth = v.parse().context("queue-depth is a whole number")?,
         _ => bail!(
-            "unknown setting {key}; try: frequency, monitors, fit, source, categories, crop, queue-depth"
+            "unknown setting {key}; try: frequency, monitors, fit, source, categories, sharp-only, crop, queue-depth"
         ),
     }
     store.save_settings(&s)?;

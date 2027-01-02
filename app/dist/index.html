@@ -91,9 +91,19 @@
   .cat { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
   .cat input { margin: 0 2px 0 8px; flex: none; }
   .cat .nav-item { padding-left: 6px; }
+  .nav-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 8px 4px; }
+  .nav-head h3 { margin: 0; }
+  .nav-add {
+    border: 0; background: var(--soft); color: var(--text); border-radius: 5px;
+    padding: 2px 7px; font-size: 11px; font-weight: 600;
+  }
+  .nav-add:hover { background: var(--row); }
+  .nav-empty { font-size: 11.5px; color: var(--muted); padding: 4px 8px; line-height: 1.4; }
   .auto { padding: 2px 8px; display: grid; gap: 6px; }
   .auto label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+  .auto label.auto-check { display: flex; align-items: center; gap: 6px; color: var(--text); margin-top: 2px; }
   .auto select { width: 100%; color: var(--text); }
+  .auto-status { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
   nav .grow { flex: 1; min-height: 12px; }
   nav .legal { font-size: 10.5px; color: var(--muted); padding: 8px 8px 0; line-height: 1.4; }
 
@@ -119,6 +129,21 @@
     border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; max-width: 760px;
   }
   .welcome p { margin: 4px 0 0; }
+  .ota-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; max-width: 820px;
+  }
+  .ota-banner .ota-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  .grid-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin: 0 0 4px;
+  }
+  .grid-head h1 { margin: 0; }
+  .grid-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .rotate-btn.active { background: var(--sel); color: var(--accent); font-weight: 600; }
+  .btn.danger { color: var(--warn); }
 
   /* ---------- grid ---------- */
   .summary { color: var(--muted); font-size: 12px; margin: 0 2px 10px; min-height: 16px; }
@@ -200,11 +225,50 @@
   .maprow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
   .setstatus { font-size: 12px; color: var(--muted); min-height: 16px; }
   .setstatus.error { color: var(--warn); }
+  .folder-action { width: 100%; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 6px 12px; }
+
+  /* ---------- native dialogs & folder picker popover ---------- */
+  dialog {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text);
+    padding: 18px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); overflow: hidden; overscroll-behavior: contain; }
+  .dlg-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+  .dlg-body { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .dlg-input {
+    width: 100%; font: inherit; color: var(--text); background: var(--soft);
+    border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px;
+  }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  .fmenu {
+    margin: 0; position: fixed; padding: 6px; min-width: 210px; max-width: 260px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); z-index: 40;
+  }
+  .fmenu-head {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+    font-weight: 600; padding: 4px 8px 6px;
+  }
+  .fmenu-list { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+  .fmenu-item {
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 12.5px;
+  }
+  .fmenu-item:hover { background: var(--row); }
+  .fmenu-item .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fmenu-item .count { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .fmenu-sep { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+  .fmenu-new {
+    width: 100%; text-align: left; border: 0; background: none; color: var(--accent);
+    padding: 5px 8px; border-radius: 6px; font-weight: 500;
+  }
+  .fmenu-new:hover { background: var(--row); }
 
   #status {
     position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12px; background: var(--panel);
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 50;
   }
   #status.show { opacity: 1; }
   #status.error { color: var(--warn); }
@@ -228,6 +292,13 @@
     <button class="nav-item" data-view="collection" data-cat="">All images <span class="count" id="allCount"></span></button>
     <div id="cats" role="group" aria-labelledby="collHead"></div>
 
+    <div class="nav-head">
+      <h3 id="customHead">My folders</h3>
+      <button class="nav-add" id="newFolderBtn" type="button" title="Create a custom folder">+ New</button>
+    </div>
+    <div id="customCats" role="group" aria-labelledby="customHead"></div>
+    <div class="nav-empty" id="customEmpty" hidden>Create a folder or click + on any image to build your own rotation.</div>
+
     <h3>Automatic</h3>
     <div class="auto">
       <label>Automatic change
@@ -245,6 +316,10 @@
           <option value="span">One image across all</option>
         </select>
       </label>
+      <label class="auto-check" title="Only rotate images that fill your connected screens sharply without enlarging">
+        <input type="checkbox" id="sideSharpOnly" checked> Sharp images only
+      </label>
+      <div class="auto-status" id="rotStatus" aria-live="polite"></div>
     </div>
 
     <div class="grow"></div>
@@ -271,7 +346,21 @@
           <p>Today's image is on your desktop. Deep Field lives in the menu bar (the ringed planet, top right) for Next and Random. Open this window to browse, crop and set any image.</p>
           <p class="muted">It starts when you log in, so macOS may say it "can run in the background". You can turn that off in Settings.</p>
         </div>
-        <h1 id="gridTitle"></h1>
+        <div class="ota-banner" id="otaBanner" role="status" hidden>
+          <div>
+            <strong id="otaTitle">New collection ready</strong>
+            <div class="ota-sub" id="otaSub">Signed and verified over the air. Restart Deep Field to activate it.</div>
+          </div>
+          <button class="primary" id="otaRestartBtn" type="button">Restart to update</button>
+        </div>
+        <div class="grid-head">
+          <h1 id="gridTitle"></h1>
+          <div class="grid-actions" id="gridActions" hidden>
+            <button class="btn rotate-btn" id="rotateFolderBtn" type="button">Rotate this folder</button>
+            <button class="btn" id="renameFolderBtn" type="button" hidden>Rename</button>
+            <button class="btn danger" id="deleteFolderBtn" type="button" hidden>Delete</button>
+          </div>
+        </div>
         <div class="summary" id="summary" aria-live="polite"></div>
         <div class="grid" id="grid" role="listbox" aria-label="Images"></div>
         <div class="more" id="more"></div>
@@ -290,7 +379,7 @@
           </div>
           <div class="row">
             <div class="label">Daily image<div class="muted small">If it wouldn't be sharp on your screens, a hand-picked image is used.</div></div>
-            <select id="daily_source"><option value="image_of_the_day">NASA Image of the Day</option><option value="catalogue">Hand-picked collection only</option></select>
+            <select id="daily_source"><option value="image_of_the_day">NASA Image of the Day</option><option value="catalogue">Hand-picked folders only</option></select>
           </div>
           <div class="row">
             <div class="label">With several screens</div>
@@ -300,8 +389,12 @@
             <div class="label">Fit</div>
             <select id="fit"><option value="auto">Automatic (recommended)</option><option value="fill">Fill the screen</option><option value="fit">Show the whole image</option><option value="center">Actual size</option></select>
           </div>
+          <div class="row">
+            <div class="label">Sharp images only<div class="muted small">Skip images that would be enlarged or heavily cropped on your connected screens.</div></div>
+            <label class="switch"><input type="checkbox" id="sharp_only" aria-label="Sharp images only"><span></span></label>
+          </div>
         </div>
-        <p class="note">Which categories are used is set in the sidebar: tick them under Collection.</p>
+        <p class="note">Choose which curated or custom folders rotate in the sidebar, or click “Rotate this folder” inside any folder.</p>
 
         <h2>General</h2>
         <div class="group">
@@ -314,7 +407,11 @@
             <button class="btn" id="clear">Clear</button>
           </div>
           <div class="row">
-            <div class="label">Updates<div class="muted small" id="updateText"></div></div>
+            <div class="label">Collection catalogue<div class="muted small" id="catUpdateText"></div></div>
+            <button class="btn" id="catUpdateBtn">Check now</button>
+          </div>
+          <div class="row">
+            <div class="label">App updates<div class="muted small" id="updateText"></div></div>
             <button class="btn" id="updateBtn">Check now</button>
           </div>
         </div>
@@ -344,6 +441,7 @@
         <div class="map" id="pMap" aria-label="Choose a screen"></div>
       </div>
       <button class="primary" id="pSet">Set as wallpaper</button>
+      <button class="btn folder-action" id="pFolders" type="button" aria-controls="folderMenu" aria-expanded="false">+ Add to folder…</button>
       <div class="setstatus" id="pStatus" role="status">Changes the desktop you're on.</div>
       <hr class="sep">
       <h2 id="pTitle"></h2>
@@ -355,6 +453,40 @@
     </div>
   </aside>
 </div>
+
+<!-- Native modal dialog for creating / renaming a custom folder -->
+<dialog id="folderDlg" aria-labelledby="folderDlgTitle" closedby="any">
+  <form method="dialog" id="folderForm">
+    <h2 class="dlg-title" id="folderDlgTitle">New folder</h2>
+    <p class="dlg-body" id="folderDlgBody">Group your favorite NASA images into a folder you can rotate automatically.</p>
+    <input class="dlg-input" id="folderNameInput" type="text" maxlength="80" placeholder="e.g. Deep Space Favorites" autocomplete="off" required autofocus>
+    <div class="dlg-actions">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="primary" id="folderDlgSubmit" value="submit">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Native modal dialog for confirming folder deletion (Cancel autofocused) -->
+<dialog id="confirmDlg" aria-labelledby="confirmDlgTitle" closedby="any">
+  <form method="dialog">
+    <h2 class="dlg-title" id="confirmDlgTitle">Delete folder?</h2>
+    <p class="dlg-body" id="confirmDlgBody">Images stay in NASA's collection; only this custom folder is removed.</p>
+    <div class="dlg-actions">
+      <button class="btn" value="cancel" autofocus>Cancel</button>
+      <button class="btn danger" id="confirmDlgOk" value="confirm">Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Native popover folder picker for adding/removing any image to custom folders -->
+<div class="fmenu" id="folderMenu" popover="auto" role="dialog" aria-label="Choose folders">
+  <div class="fmenu-head">Add to folder</div>
+  <div class="fmenu-list" id="folderMenuList"></div>
+  <hr class="fmenu-sep">
+  <button class="fmenu-new" id="folderMenuNew" type="button">+ New folder…</button>
+</div>
+
 <div id="status" role="status"></div>
 
 <script>
@@ -363,13 +495,14 @@
   const $ = (id) => document.getElementById(id);
   const fmt = new Intl.NumberFormat();
   const params = new URLSearchParams(location.search);
+  const hasPopover = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
 
   let view = null;              // settings view model from get_view
   let screens = [];             // [{id,label,width,height,x,y,w,h}]
-  let categories = [];          // [{id,name,count}]
+  let categories = [];          // [{id,name,count,sharp_count,custom}]
   let section = "collection";   // collection | search | settings
   let panelCurrent = true;      // the panel shows this desktop's image (vs. a picked one)
-  let category = null;          // collection category (null = all)
+  let category = null;          // collection category or custom folder id (null = all)
   let cards = [];               // cards in the grid (collection or search)
   let nextPage = null, capped = false, loading = false, generation = 0, autoPages = 0;
   const MAX_CARDS = 600;
@@ -377,6 +510,16 @@
   let focus = [0.5, 0.5];
   let target = "";              // "" = all screens, else a screen id
   let statusTimer = 0;
+
+  // Folder picker & modal state
+  let menuCard = null;
+  let menuAnchor = null;
+  let dlgMode = "create";       // "create" | "rename"
+  let dlgRenameId = null;
+  let dlgPendingImage = null;   // image to add immediately after creating a new folder
+  let confirmDeleteId = null;
+
+  if (!hasPopover) $("folderMenu").hidden = true;
 
   // ---------- helpers ----------
 
@@ -386,7 +529,7 @@
     el.classList.toggle("error", error);
     el.classList.add("show");
     clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => el.classList.remove("show"), error ? 4500 : 1400);
+    statusTimer = setTimeout(() => el.classList.remove("show"), error ? 4500 : 1600);
   }
 
   function friendly(e) {
@@ -415,6 +558,26 @@
     return s <= 1.02 && (tw * th) / (w * s * h * s) >= 0.25;
   }
 
+  function currentCatObj() {
+    return category ? categories.find((c) => c.id === category) || null : null;
+  }
+
+  function customFolders() {
+    return categories.filter((c) => c.custom);
+  }
+
+  // Progressive light-dismiss on native <dialog> for Safari/WKWebView fallback.
+  function enableLightDismiss(dlg) {
+    dlg.addEventListener("click", (e) => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) dlg.close("cancel");
+    });
+  }
+  enableLightDismiss($("folderDlg"));
+  enableLightDismiss($("confirmDlg"));
+
   // ---------- startup ----------
 
   async function start() {
@@ -426,10 +589,10 @@
     $("app").hidden = false;
     if (params.has("welcome")) $("welcome").hidden = false;
     screens = await invoke("library_screens");
-    categories = await invoke("library_categories");
+    renderScreenOptions();
+    categories = await invoke("library_categories", { screens: sharpFilterSizes() });
     const missions = await invoke("library_missions");
     for (const m of missions) $("mission").append(new Option(m.label, m.id));
-    renderScreenOptions();
     await loadSettings();
     renderCategories();
     show(params.get("view") === "settings" ? "settings" : "collection");
@@ -448,6 +611,7 @@
   // ---------- navigation ----------
 
   function show(name, opts = {}) {
+    closeFolderMenu();
     section = name === "search" ? "search" : name;
     if (name === "collection" && "category" in opts) category = opts.category;
     for (const b of document.querySelectorAll(".nav-item")) {
@@ -470,6 +634,32 @@
     show(b.dataset.view, { category: b.dataset.cat || null });
   });
 
+  // ---------- OTA catalogue updates ----------
+
+  function renderOtaBanner() {
+    const u = view?.catalogue_update;
+    const banner = $("otaBanner");
+    if (!u) { banner.hidden = true; return; }
+    banner.hidden = false;
+    const diff = u.new_count - u.current_count;
+    $("otaTitle").textContent = diff > 0
+      ? `New collection ready (v${u.new_version} · +${fmt.format(diff)} images)`
+      : `New collection ready (v${u.new_version})`;
+    $("otaSub").textContent = `${fmt.format(u.new_count)} curated NASA images verified over the air. Restart Deep Field to activate it.`;
+  }
+
+  async function triggerCatalogueRestart(btn) {
+    if (btn) { btn.disabled = true; btn.textContent = "Restarting…"; }
+    try {
+      await invoke("restart_to_update_catalogue");
+    } catch (e) {
+      toast(friendly(e), true);
+      if (btn) { btn.disabled = false; btn.textContent = "Restart to update"; }
+    }
+  }
+
+  $("otaRestartBtn").addEventListener("click", () => triggerCatalogueRestart($("otaRestartBtn")));
+
   // ---------- settings ----------
 
   async function loadSettings() {
@@ -478,7 +668,11 @@
     } catch (e) { toast(friendly(e), true); return; }
     $("sideFreq").value = view.settings.frequency;
     $("sideMode").value = view.settings.monitor_mode;
+    $("sideSharpOnly").checked = view.settings.sharp_only !== false;
+    renderOtaBanner();
     renderCategoryChecks();
+    renderRotationStatus();
+    renderFolderActions();
     if (section === "settings") renderSettings();
   }
 
@@ -488,7 +682,10 @@
       view = await invoke("save_settings", { settings });
       $("sideFreq").value = view.settings.frequency;
       $("sideMode").value = view.settings.monitor_mode;
+      $("sideSharpOnly").checked = view.settings.sharp_only !== false;
       renderCategoryChecks();
+      renderRotationStatus();
+      renderFolderActions();
       if (section === "settings") renderSettings();
       toast("Saved");
     } catch (e) {
@@ -504,9 +701,22 @@
     $("daily_source").value = s.daily_source;
     $("monitor_mode").value = s.monitor_mode;
     $("fit").value = s.fit;
+    $("sharp_only").checked = s.sharp_only !== false;
     $("login").checked = view.login;
     $("downloads").textContent = `${view.downloads_mb} MB on this Mac. Old images are deleted automatically.`;
-    $("version").textContent = "Version " + view.version;
+    $("version").textContent = `Version ${view.version} · Catalogue v${view.catalogue_version}`;
+
+    const cu = view.catalogue_update;
+    if (cu) {
+      const diff = cu.new_count - cu.current_count;
+      const extra = diff > 0 ? ` (+${fmt.format(diff)} new)` : "";
+      $("catUpdateText").textContent = `Catalogue v${cu.new_version}${extra} is ready to activate.`;
+      $("catUpdateBtn").textContent = "Restart to update";
+    } else {
+      $("catUpdateText").textContent = `Catalogue v${view.catalogue_version} · ${fmt.format(view.catalogue_count)} curated images. Checked automatically.`;
+      $("catUpdateBtn").textContent = "Check now";
+    }
+
     if (view.update) {
       $("updateText").textContent = `Version ${view.update} is available.`;
       $("updateBtn").textContent = "Install and restart";
@@ -518,8 +728,10 @@
 
   $("freq").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) save({ frequency: b.dataset.v }); });
   for (const id of ["daily_source", "monitor_mode", "fit"]) $(id).addEventListener("change", (e) => save({ [id]: e.target.value }));
+  $("sharp_only").addEventListener("change", (e) => save({ sharp_only: e.target.checked }));
   $("sideFreq").addEventListener("change", (e) => save({ frequency: e.target.value }));
   $("sideMode").addEventListener("change", (e) => save({ monitor_mode: e.target.value }));
+  $("sideSharpOnly").addEventListener("change", (e) => save({ sharp_only: e.target.checked }));
   $("login").addEventListener("change", async (e) => {
     try { e.target.checked = await invoke("set_login", { on: e.target.checked }); toast("Saved"); }
     catch (err) { toast(friendly(err), true); loadSettings(); }
@@ -527,6 +739,24 @@
   $("clear").addEventListener("click", async () => {
     try { view = await invoke("clear_downloads"); renderSettings(); toast("Cleared"); }
     catch (e) { toast(friendly(e), true); }
+  });
+  $("catUpdateBtn").addEventListener("click", async () => {
+    const btn = $("catUpdateBtn");
+    if (view?.catalogue_update) return triggerCatalogueRestart(btn);
+    btn.disabled = true;
+    $("catUpdateText").textContent = "Checking for new NASA imagery…";
+    try {
+      const found = await invoke("check_catalogue_update");
+      view.catalogue_update = found;
+      renderOtaBanner();
+      if (found) {
+        renderSettings();
+      } else {
+        $("catUpdateText").textContent = `Collection is up to date (Catalogue v${view.catalogue_version} · ${fmt.format(view.catalogue_count)} images).`;
+      }
+    } catch (e) {
+      $("catUpdateText").textContent = "Couldn't check for collection updates. Try again later.";
+    } finally { btn.disabled = false; }
   });
   $("updateBtn").addEventListener("click", async () => {
     const btn = $("updateBtn");
@@ -546,47 +776,387 @@
     } finally { btn.disabled = false; }
   });
 
-  // ---------- categories (sidebar) ----------
+  // ---------- categories & custom folders (sidebar) ----------
+
+  function buildFolderRow(c) {
+    const row = document.createElement("div");
+    row.className = "cat";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = c.id;
+    box.disabled = c.custom && c.count === 0;
+    box.setAttribute("aria-label", `Use ${c.name} in automatic rotation`);
+    box.title = box.disabled ? "Add images to this folder to rotate it" : "Include in automatic wallpaper rotation";
+    box.addEventListener("change", () => {
+      const on = [...document.querySelectorAll("#cats input:checked, #customCats input:checked")].map((i) => i.value);
+      if (!on.length) { box.checked = true; toast("Keep at least one folder selected for rotation.", true); return; }
+      save({ categories: on });
+    });
+    const b = document.createElement("button");
+    b.className = "nav-item";
+    b.dataset.view = "collection";
+    b.dataset.cat = c.id;
+    if (section === "collection" && category === c.id) b.setAttribute("aria-current", "true");
+    b.append(c.name);
+    const n = document.createElement("span");
+    n.className = "count";
+    const sharpMode = $("sharp").checked;
+    n.textContent = fmt.format(sharpMode ? c.sharp_count : c.count);
+    b.title = screens.length
+      ? `${fmt.format(c.sharp_count)} sharp on your screens (${fmt.format(c.count)} total)`
+      : `${fmt.format(c.count)} images`;
+    b.append(n);
+    row.append(box, b);
+    return row;
+  }
 
   function renderCategories() {
-    $("allCount").textContent = categories.reduce((n, c) => n + c.count, 0);
-    $("cats").replaceChildren(...categories.map((c) => {
-      const row = document.createElement("div");
-      row.className = "cat";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = c.id;
-      box.setAttribute("aria-label", `Use ${c.name} in automatic changes`);
-      box.title = "Use in automatic changes";
-      box.addEventListener("change", () => {
-        const on = [...$("cats").querySelectorAll("input:checked")].map((i) => i.value);
-        if (!on.length) { box.checked = true; toast("Keep at least one category for automatic changes.", true); return; }
-        save({ categories: on });
-      });
-      const b = document.createElement("button");
-      b.className = "nav-item";
-      b.dataset.view = "collection";
-      b.dataset.cat = c.id;
-      b.append(c.name);
-      const n = document.createElement("span");
-      n.className = "count";
-      n.textContent = c.count;
-      b.append(n);
-      row.append(box, b);
-      return row;
-    }));
+    const builtin = categories.filter((c) => !c.custom);
+    const custom = categories.filter((c) => c.custom);
+    const sharpMode = $("sharp").checked;
+    $("allCount").textContent = fmt.format(builtin.reduce((n, c) => n + (sharpMode ? c.sharp_count : c.count), 0));
+    $("cats").replaceChildren(...builtin.map(buildFolderRow));
+    $("customCats").replaceChildren(...custom.map(buildFolderRow));
+    $("customEmpty").hidden = custom.length > 0;
     renderCategoryChecks();
+    renderRotationStatus();
   }
 
   function renderCategoryChecks() {
     if (!view) return;
-    for (const box of $("cats").querySelectorAll("input")) box.checked = view.settings.categories.includes(box.value);
+    for (const box of document.querySelectorAll("#cats input, #customCats input")) {
+      box.checked = !box.disabled && view.settings.categories.includes(box.value);
+    }
   }
+
+  function renderRotationStatus() {
+    const el = $("rotStatus");
+    if (!view) { el.textContent = ""; return; }
+    const s = view.settings;
+    if (s.frequency === "off") { el.textContent = "Automatic rotation is off."; return; }
+    const minSharp = view.screens.length ? Math.min(...view.screens.map((sc) => sc.sharp)) : null;
+    const selectedCats = categories.filter((c) => s.categories.includes(c.id));
+    const allSelected = selectedCats.length >= categories.filter((c) => !c.custom || c.count > 0).length;
+    const where = allSelected
+      ? "all folders"
+      : selectedCats.length === 1
+        ? selectedCats[0].name
+        : `${selectedCats.length} folders`;
+    const sharpText = minSharp !== null
+      ? ` · ${fmt.format(minSharp)} sharp`
+      : "";
+    el.textContent = `Rotating ${where}${sharpText}.`;
+  }
+
+  function isRotatingCurrentFolder() {
+    if (!view || view.settings.frequency === "off" || view.settings.daily_source !== "catalogue") return false;
+    if (!category) {
+      const selectable = categories.filter((c) => !c.custom || c.count > 0);
+      return selectable.length > 0 && selectable.every((c) => view.settings.categories.includes(c.id));
+    }
+    return view.settings.categories.length === 1 && view.settings.categories[0] === category;
+  }
+
+  function renderFolderActions() {
+    const actions = $("gridActions");
+    if (section !== "collection") { actions.hidden = true; return; }
+    actions.hidden = false;
+    const cat = currentCatObj();
+    const isCustom = !!cat?.custom;
+    $("renameFolderBtn").hidden = !isCustom;
+    $("deleteFolderBtn").hidden = !isCustom;
+
+    const btn = $("rotateFolderBtn");
+    const active = isRotatingCurrentFolder();
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+    btn.disabled = isCustom && cat.count === 0;
+    if (active) {
+      btn.textContent = category ? "Rotating this folder ✓" : "Rotating all folders ✓";
+      btn.title = "Active wallpaper rotation folder (click to switch to a fresh image now)";
+    } else {
+      btn.textContent = category ? "Rotate this folder" : "Rotate all folders";
+      btn.title = btn.disabled
+        ? "Add images to this folder first"
+        : "Automatically rotate sharp wallpapers from this folder";
+    }
+  }
+
+  $("rotateFolderBtn").addEventListener("click", async () => {
+    const btn = $("rotateFolderBtn");
+    btn.disabled = true;
+    try {
+      view = await invoke("rotate_folder", { folderId: category || "", frequency: null });
+      $("sideFreq").value = view.settings.frequency;
+      $("sideMode").value = view.settings.monitor_mode;
+      $("sideSharpOnly").checked = view.settings.sharp_only !== false;
+      renderCategoryChecks();
+      renderRotationStatus();
+      renderFolderActions();
+      const label = category ? (currentCatObj()?.name ?? "this folder") : "all folders";
+      toast(`Rotating sharp images from ${label}`);
+    } catch (e) {
+      toast(friendly(e), true);
+    } finally {
+      btn.disabled = false;
+      renderFolderActions();
+    }
+  });
+
+  // ---------- custom folder dialogs (native <dialog>) ----------
+
+  function openFolderDialog({ mode, renameId = null, currentName = "", pendingImage = null }) {
+    dlgMode = mode;
+    dlgRenameId = renameId;
+    dlgPendingImage = pendingImage;
+    $("folderDlgTitle").textContent = mode === "rename" ? "Rename folder" : "New folder";
+    $("folderDlgBody").textContent = mode === "rename"
+      ? "Choose a new name for this custom folder."
+      : pendingImage
+        ? `Create a folder and add “${pendingImage.title}” to it.`
+        : "Group your favorite NASA images into a folder you can rotate automatically.";
+    $("folderDlgSubmit").textContent = mode === "rename" ? "Save" : "Create";
+    const input = $("folderNameInput");
+    input.value = currentName;
+    $("folderDlg").showModal();
+    input.focus();
+    input.select();
+  }
+
+  $("newFolderBtn").addEventListener("click", () => openFolderDialog({ mode: "create" }));
+  $("renameFolderBtn").addEventListener("click", () => {
+    const cat = currentCatObj();
+    if (cat?.custom) openFolderDialog({ mode: "rename", renameId: cat.id, currentName: cat.name });
+  });
+
+  $("folderDlg").addEventListener("close", async () => {
+    const dlg = $("folderDlg");
+    const rv = dlg.returnValue;
+    dlg.returnValue = "";
+    if (rv !== "submit") { dlgPendingImage = null; return; }
+    const name = $("folderNameInput").value.trim();
+    if (!name) { dlgPendingImage = null; return; }
+    try {
+      if (dlgMode === "rename" && dlgRenameId) {
+        const updated = await invoke("library_rename_folder", { id: dlgRenameId, name });
+        await refreshCategories();
+        if (category === updated.id) $("gridTitle").textContent = updated.name;
+        toast(`Renamed to “${updated.name}”`);
+      } else {
+        const created = await invoke("library_create_folder", { name });
+        if (dlgPendingImage) {
+          const img = dlgPendingImage;
+          await invoke("library_folder_add", {
+            folderId: created.id, id: img.id, title: img.title, credit: img.credit, dims: img.dims,
+          });
+          syncImageFolder(img.id, created.id, true);
+          await refreshCategories();
+          toast(`Created “${created.name}” and added image`);
+        } else {
+          await refreshCategories();
+          show("collection", { category: created.id });
+          toast(`Created “${created.name}”`);
+        }
+      }
+    } catch (e) {
+      toast(friendly(e), true);
+    } finally {
+      dlgPendingImage = null;
+      dlgRenameId = null;
+    }
+  });
+
+  $("deleteFolderBtn").addEventListener("click", () => {
+    const cat = currentCatObj();
+    if (!cat?.custom) return;
+    confirmDeleteId = cat.id;
+    $("confirmDlgTitle").textContent = `Delete “${cat.name}”?`;
+    $("confirmDlgBody").textContent = "Images stay in NASA's collection; only this custom folder is removed.";
+    $("confirmDlg").showModal();
+  });
+
+  $("confirmDlg").addEventListener("close", async () => {
+    const dlg = $("confirmDlg");
+    const rv = dlg.returnValue;
+    dlg.returnValue = "";
+    const id = confirmDeleteId;
+    confirmDeleteId = null;
+    if (rv !== "confirm" || !id) return;
+    try {
+      await invoke("library_delete_folder", { id });
+      category = null;
+      await refreshCategories();
+      show("collection", { category: null });
+      toast("Folder deleted");
+    } catch (e) {
+      toast(friendly(e), true);
+    }
+  });
+
+  // ---------- folder picker popover (native popover="auto") ----------
+
+  function syncImageFolder(imageId, folderId, added) {
+    const patch = (obj) => {
+      if (!obj || obj.id !== imageId) return;
+      const set = new Set(obj.folders || []);
+      if (added) set.add(folderId); else set.delete(folderId);
+      obj.folders = [...set];
+      obj.picked = obj.folders.length > 0;
+    };
+    for (const c of cards) patch(c);
+    patch(selected);
+    const btn = document.querySelector(`.card[data-id="${CSS.escape(imageId)}"] .pick`);
+    const cardObj = cards.find((x) => x.id === imageId);
+    if (btn && cardObj) paintPickBadge(btn, cardObj);
+    if (selected?.id === imageId) paintDetailFolders();
+  }
+
+  function paintPickBadge(p, c) {
+    const count = (c.folders || []).length;
+    p.classList.toggle("on", count > 0);
+    p.textContent = count > 0 ? "✓" : "+";
+    p.title = count > 0 ? `In ${count} folder${count > 1 ? "s" : ""} — click to manage` : "Add to folder";
+    p.setAttribute("aria-label", p.title);
+  }
+
+  function paintDetailFolders() {
+    const btn = $("pFolders");
+    if (!selected) return;
+    const fids = selected.folders || [];
+    if (!fids.length) {
+      btn.textContent = "+ Add to folder…";
+    } else if (fids.length === 1) {
+      const name = categories.find((c) => c.id === fids[0])?.name ?? "My picks";
+      btn.textContent = `✓ In ${name} ▾`;
+    } else {
+      btn.textContent = `✓ In ${fids.length} folders ▾`;
+    }
+  }
+
+  function closeFolderMenu() {
+    const menu = $("folderMenu");
+    if (hasPopover) {
+      try { if (menu.matches(":popover-open")) menu.hidePopover(); } catch (_) {}
+    } else {
+      menu.hidden = true;
+    }
+    if (menuAnchor) menuAnchor.setAttribute("aria-expanded", "false");
+    menuCard = null;
+    menuAnchor = null;
+  }
+
+  function openFolderMenu(c, anchor) {
+    const menu = $("folderMenu");
+    if (menuCard?.id === c.id && menuAnchor === anchor) {
+      closeFolderMenu();
+      return;
+    }
+    closeFolderMenu();
+    menuCard = c;
+    menuAnchor = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+
+    const list = $("folderMenuList");
+    let folders = customFolders();
+    if (!folders.length) {
+      folders = [{ id: "mine", name: "My picks", count: 0, custom: true }];
+    }
+    list.replaceChildren(...folders.map((f) => {
+      const lbl = document.createElement("label");
+      lbl.className = "fmenu-item";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = (c.folders || []).includes(f.id);
+      box.addEventListener("change", async () => {
+        box.disabled = true;
+        const want = box.checked;
+        try {
+          if (want) {
+            await invoke("library_folder_add", {
+              folderId: f.id, id: c.id, title: c.title, credit: c.credit, dims: c.dims,
+            });
+            syncImageFolder(c.id, f.id, true);
+            toast(`Added to ${f.name}`);
+          } else {
+            await invoke("library_folder_remove", { folderId: f.id, id: c.id });
+            syncImageFolder(c.id, f.id, false);
+            if (section === "collection" && category === f.id) {
+              cards = cards.filter((x) => x.id !== c.id);
+              renderGrid();
+            }
+            toast(`Removed from ${f.name}`);
+          }
+          await refreshCategories();
+        } catch (err) {
+          box.checked = !want;
+          toast(friendly(err), true);
+        } finally {
+          box.disabled = false;
+        }
+      });
+      const name = document.createElement("span");
+      name.className = "fname";
+      name.textContent = f.name;
+      const cnt = document.createElement("span");
+      cnt.className = "count";
+      cnt.textContent = fmt.format(f.count);
+      lbl.append(box, name, cnt);
+      return lbl;
+    }));
+
+    if (hasPopover) {
+      menu.showPopover();
+    } else {
+      menu.hidden = false;
+    }
+
+    // Position cleanly beside anchor, clamped inside the window viewport.
+    const r = anchor.getBoundingClientRect();
+    const mw = menu.offsetWidth || 220;
+    const mh = menu.offsetHeight || 160;
+    let left = r.right - mw;
+    if (left < 8) left = Math.min(r.left, window.innerWidth - mw - 8);
+    let top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    menu.style.left = Math.max(8, Math.min(left, window.innerWidth - mw - 8)) + "px";
+    menu.style.top = Math.max(8, top) + "px";
+  }
+
+  $("folderMenu").addEventListener("toggle", (e) => {
+    if (e.newState === "closed") {
+      if (menuAnchor) menuAnchor.setAttribute("aria-expanded", "false");
+      menuCard = null;
+      menuAnchor = null;
+    }
+  });
+  if (!hasPopover) {
+    document.addEventListener("click", (e) => {
+      const m = $("folderMenu");
+      if (!m.hidden && !m.contains(e.target) && e.target !== menuAnchor && !menuAnchor?.contains(e.target)) {
+        closeFolderMenu();
+      }
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFolderMenu(); });
+  }
+  $("folderMenuNew").addEventListener("click", () => {
+    const img = menuCard;
+    closeFolderMenu();
+    openFolderDialog({ mode: "create", pendingImage: img });
+  });
+  $("pFolders").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (selected) openFolderMenu(selected, $("pFolders"));
+  });
 
   // ---------- what this desktop shows ----------
 
   function asCard(i) {
-    return { id: i.id, title: i.title, credit: i.credit, page: i.page, thumb: i.thumb, dims: null, fits: null, wide: false, description: null };
+    const folders = Array.isArray(i.folders) ? [...i.folders] : [];
+    return {
+      id: i.id, title: i.title, credit: i.credit, page: i.page, thumb: i.thumb,
+      dims: null, fits: null, wide: false, description: null,
+      folders, picked: folders.length > 0,
+    };
   }
 
   // Show the image on this desktop (on the chosen screen, else the main one).
@@ -599,7 +1169,12 @@
     if (s?.image) {
       const same = selected && selected.id === s.image.id;
       if (!same) select(asCard(s.image), true);
-      else { selected.current = true; renderDetail(); }
+      else {
+        selected.current = true;
+        selected.folders = Array.isArray(s.image.folders) ? [...s.image.folders] : [];
+        selected.picked = selected.folders.length > 0;
+        renderDetail();
+      }
     } else {
       selected = null;
       $("detail").hidden = true;
@@ -612,11 +1187,13 @@
   function loadCollection() {
     const name = category ? (categories.find((c) => c.id === category)?.name ?? "Collection") : "All images";
     $("gridTitle").textContent = name;
+    renderFolderActions();
     const gen = ++generation;
     invoke("library_collection", { category, screens: sharpFilterSizes() }).then((r) => {
       if (gen !== generation) return;
       cards = r.cards; nextPage = null; capped = false;
       renderGrid();
+      renderFolderActions();
     }).catch((e) => toast(friendly(e), true));
   }
 
@@ -629,7 +1206,7 @@
     updateMore();
   }
 
-  function cardEl(c, fromHistory = false) {
+  function cardEl(c) {
     const b = document.createElement("button");
     b.className = "card";
     b.setAttribute("role", "option");
@@ -647,7 +1224,8 @@
     if (c.fits === true) bs.append(Object.assign(document.createElement("span"), { className: "badge good", textContent: "Sharp" }));
     if (c.wide) bs.append(Object.assign(document.createElement("span"), { className: "badge", textContent: "Wide" }));
     wrap.append(bs);
-    if (section === "search" || category === "mine") wrap.append(pickButton(c, b));
+    // Universal + / ✓ folder picker on every card (curated, custom, and search).
+    wrap.append(pickButton(c));
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.append(
@@ -663,51 +1241,29 @@
     return b;
   }
 
-  // The + on a card: add it to (or remove it from) "My picks".
-  function pickButton(c, cardButton) {
+  function pickButton(c) {
     const p = document.createElement("span");
     p.className = "pick";
     p.setAttribute("role", "button");
+    p.setAttribute("aria-controls", "folderMenu");
+    p.setAttribute("aria-expanded", "false");
     p.tabIndex = 0;
-    const paint = () => {
-      p.classList.toggle("on", !!c.picked);
-      p.textContent = c.picked ? "✓" : "+";
-      p.title = c.picked ? "Remove from My picks" : "Add to My picks";
-      p.setAttribute("aria-label", p.title);
-    };
-    paint();
-    let busy = false;
-    const toggle = async (e) => {
+    paintPickBadge(p, c);
+    const open = (e) => {
       e.stopPropagation(); e.preventDefault();
-      if (busy) return;
-      busy = true;
-      try {
-        if (c.picked) {
-          await invoke("library_remove_pick", { id: c.id });
-          c.picked = false;
-          if (category === "mine") cardButton.remove();
-          toast("Removed from My picks.");
-        } else {
-          await invoke("library_add_pick", { id: c.id, title: c.title, credit: c.credit, dims: c.dims });
-          c.picked = true;
-          toast("Added to My picks.");
-        }
-        paint();
-        await refreshCategories();
-      } catch (err) {
-        toast(friendly(err), true);
-      } finally { busy = false; }
+      openFolderMenu(c, p);
     };
-    p.addEventListener("click", toggle);
-    p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
+    p.addEventListener("click", open);
+    p.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") open(e); });
     return p;
   }
 
   async function refreshCategories() {
-    categories = await invoke("library_categories");
+    categories = await invoke("library_categories", { screens: sharpFilterSizes() });
     await loadSettings();
     renderCategories();
-    if (category === "mine" && !categories.some((c) => c.id === "mine")) show("collection", { category: null });
+    if (category && !categories.some((c) => c.id === category)) show("collection", { category: null });
+    else renderFolderActions();
   }
 
   function skeletons(n) {
@@ -724,7 +1280,13 @@
     const n = cards.filter(shown).length;
     let text;
     if (section === "collection") {
-      text = $("sharp").checked ? `${fmt.format(n)} of ${fmt.format(cards.length)} are sharp on ${$("sharpOn").selectedOptions[0]?.textContent ?? "your screens"}` : `${fmt.format(cards.length)} images`;
+      if (!cards.length && currentCatObj()?.custom) {
+        text = "This custom folder is empty.";
+      } else {
+        text = $("sharp").checked
+          ? `${fmt.format(n)} of ${fmt.format(cards.length)} are sharp on ${$("sharpOn").selectedOptions[0]?.textContent ?? "your screens"}`
+          : `${fmt.format(cards.length)} images`;
+      }
     } else {
       text = `${fmt.format(n)} ${$("sharp").checked ? "sharp " : ""}scenery images so far`;
     }
@@ -744,6 +1306,8 @@
       const b = Object.assign(document.createElement("button"), { className: "link", textContent: "Load more" });
       b.addEventListener("click", loadMore);
       m.append(b);
+    } else if (section === "collection" && !cards.length && currentCatObj()?.custom) {
+      m.textContent = "Click + on any image in the Collection or Search to add it to this folder, then click “Rotate this folder”.";
     } else if (section === "collection" && cards.length && !cards.some(shown)) {
       m.textContent = "None of these are sharp on your screens. Turn off “Sharp on” to see them anyway.";
     }
@@ -754,6 +1318,7 @@
     const mission = $("mission").value;
     if (!query && !mission) { if (section === "search") show("collection"); return; }
     if (section !== "search") show("search");
+    $("gridActions").hidden = true;
     const label = [query && `“${query}”`, mission && $("mission").selectedOptions[0].textContent].filter(Boolean).join(" · ");
     $("gridTitle").textContent = `Search: ${label}`;
     cards = []; nextPage = 1; capped = false; autoPages = 0; loading = false;
@@ -804,7 +1369,9 @@
     if (e.key === "Escape") { $("q").value = ""; $("mission").value = ""; show("collection"); $("q").blur(); }
   });
   $("mission").addEventListener("change", search);
-  const refilter = () => {
+  const refilter = async () => {
+    categories = await invoke("library_categories", { screens: sharpFilterSizes() });
+    renderCategories();
     if (section === "search") search();
     else if (section === "collection") loadCollection();
   };
@@ -857,6 +1424,8 @@
     }) : []));
     $("pDesc").textContent = c.description || "";
     $("pLink").dataset.href = c.page;
+    $("pFolders").hidden = /^(iotd|apod):/.test(c.id);
+    paintDetailFolders();
     drawMap();
     drawCrop();
   }
@@ -984,6 +1553,7 @@
   // ---------- keyboard ----------
 
   document.addEventListener("keydown", (e) => {
+    if (document.querySelector("dialog[open]")) return;
     const typingInField = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
     if (e.metaKey && ["1", "2"].includes(e.key)) {
       e.preventDefault();
@@ -1014,7 +1584,9 @@
   listen("state-changed", () => {
     clearTimeout(changeTimer);
     changeTimer = setTimeout(async () => {
+      categories = await invoke("library_categories", { screens: sharpFilterSizes() });
       await loadSettings();
+      renderCategories();
       if (panelCurrent) loadCurrent();
     }, 150);
   });
@@ -1025,7 +1597,7 @@
     if (JSON.stringify(now) !== JSON.stringify(screens)) {
       screens = now;
       renderScreenOptions();
-      refilter();
+      await refilter();
       if (panelCurrent) loadCurrent();
     }
   });

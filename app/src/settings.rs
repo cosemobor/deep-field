@@ -13,6 +13,10 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{AppState, Cmd, update_settings, window};
 
+fn default_true() -> bool {
+    true
+}
+
 /// The settings the window edits.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Editable {
@@ -20,7 +24,10 @@ pub struct Editable {
     monitor_mode: MonitorMode,
     daily_source: DailySource,
     fit: FitMode,
-    /// The categories that are on (never empty).
+    /// Only pick images that fill connected screens sharply during automatic rotation.
+    #[serde(default = "default_true")]
+    sharp_only: bool,
+    /// The categories / folders that are on (never empty).
     categories: Vec<String>,
 }
 
@@ -29,6 +36,7 @@ pub struct Category {
     id: String,
     name: String,
     count: usize,
+    custom: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -36,7 +44,7 @@ pub struct Screen {
     label: String,
     width: u32,
     height: u32,
-    /// Selected-category images that fill this screen without enlarging.
+    /// Selected-folder images that fill this screen without enlarging.
     sharp: usize,
 }
 
@@ -48,23 +56,39 @@ pub struct View {
     login: bool,
     version: String,
     downloads_mb: u64,
-    /// A newer version ready to install, if the last check found one.
+    /// A newer app version ready to install, if the last check found one.
     update: Option<String>,
+    /// Active curated catalogue version.
+    catalogue_version: u32,
+    /// Unique curated images in the active catalogue.
+    catalogue_count: usize,
+    /// A newer signed over-the-air catalogue staged on disk and ready on restart.
+    catalogue_update: Option<engine::fetch::CatalogueUpdate>,
 }
 
 fn view(app: &AppHandle) -> Result<View, String> {
     let state = app.state::<AppState>();
     let s = state.store.settings().map_err(|e| e.to_string())?;
+    let base = engine::fetch::base_catalogue(&state.store);
     let catalogue = engine::fetch::cached_catalogue(&state.store);
-    let categories: Vec<Category> = catalogue
+    let mut categories: Vec<Category> = base
         .categories
         .iter()
         .map(|c| Category {
             id: c.id.clone(),
             name: c.name.clone(),
             count: c.items.len(),
+            custom: false,
         })
         .collect();
+    for f in state.store.folders() {
+        categories.push(Category {
+            id: f.id,
+            name: f.name,
+            count: f.items.len(),
+            custom: true,
+        });
+    }
     let on: Vec<String> = if s.categories.is_empty() {
         categories.iter().map(|c| c.id.clone()).collect()
     } else {
@@ -91,6 +115,12 @@ fn view(app: &AppHandle) -> Result<View, String> {
                 .count(),
         })
         .collect();
+    let catalogue_update = state
+        .catalogue_update
+        .lock()
+        .unwrap()
+        .clone()
+        .or_else(|| engine::fetch::staged_catalogue_update(&state.store));
     Ok(View {
         settings: Editable {
             frequency: s.frequency,
@@ -101,6 +131,7 @@ fn view(app: &AppHandle) -> Result<View, String> {
                 _ => DailySource::ImageOfTheDay,
             },
             fit: s.fit,
+            sharp_only: s.sharp_only,
             categories: on,
         },
         categories,
@@ -114,6 +145,9 @@ fn view(app: &AppHandle) -> Result<View, String> {
             .unwrap()
             .as_ref()
             .map(|u| u.version.clone()),
+        catalogue_version: base.version,
+        catalogue_count: engine::fetch::unique_item_count(&base),
+        catalogue_update,
     })
 }
 
@@ -138,14 +172,19 @@ pub fn get_view(app: AppHandle) -> Result<View, String> {
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: Editable) -> Result<View, String> {
     if settings.categories.is_empty() {
-        return Err("Choose at least one category.".into());
+        return Err("Choose at least one folder.".into());
     }
     let state = app.state::<AppState>();
-    let all: Vec<String> = engine::fetch::cached_catalogue(&state.store)
+    let mut all: Vec<String> = engine::fetch::base_catalogue(&state.store)
         .categories
         .iter()
         .map(|c| c.id.clone())
         .collect();
+    for f in state.store.folders() {
+        if !all.contains(&f.id) {
+            all.push(f.id);
+        }
+    }
     let mut cats: Vec<String> = settings
         .categories
         .into_iter()
@@ -153,8 +192,11 @@ pub fn save_settings(app: AppHandle, settings: Editable) -> Result<View, String>
         .collect();
     cats.sort();
     cats.dedup();
+    if cats.is_empty() {
+        return Err("Choose at least one folder.".into());
+    }
     let cats = if cats.len() == all.len() {
-        Vec::new() // all, including categories added later
+        Vec::new() // all, including folders added later
     } else {
         cats
     };
@@ -163,8 +205,73 @@ pub fn save_settings(app: AppHandle, settings: Editable) -> Result<View, String>
         s.monitor_mode = settings.monitor_mode;
         s.daily_source = settings.daily_source;
         s.fit = settings.fit;
+        s.sharp_only = settings.sharp_only;
         s.categories = cats;
     });
+    view(&app)
+}
+
+/// Start rotating wallpapers exclusively from one folder (curated or custom,
+/// or `""` for all folders), immediately applying a sharp image from it.
+#[tauri::command]
+pub fn rotate_folder(
+    app: AppHandle,
+    folder_id: String,
+    frequency: Option<Frequency>,
+) -> Result<View, String> {
+    let state = app.state::<AppState>();
+    let current = state.store.settings().map_err(|e| e.to_string())?;
+    let cats = if folder_id.is_empty() {
+        Vec::new()
+    } else {
+        let base = engine::fetch::base_catalogue(&state.store);
+        let folders = state.store.folders();
+        let valid_builtin = base.categories.iter().any(|c| c.id == folder_id);
+        let custom = folders.iter().find(|f| f.id == folder_id);
+        if !valid_builtin && custom.is_none() {
+            return Err("That folder no longer exists.".into());
+        }
+        if let Some(f) = custom
+            && f.items.is_empty()
+        {
+            return Err("Add at least one image to this folder before rotating it.".into());
+        }
+        vec![folder_id.clone()]
+    };
+
+    // Guard against rotating a folder with zero sharp images when sharp_only is active.
+    if current.sharp_only && current.monitor_mode != MonitorMode::Span {
+        let cat = engine::fetch::cached_catalogue(&state.store);
+        let pool = cat.order(&cats);
+        if let Ok(layout) = wallpaper::platform_setter().and_then(|w| w.layout())
+            && !layout.monitors.is_empty()
+        {
+            let jobs = engine::jobs(&layout, current.monitor_mode);
+            let any_empty = jobs.iter().any(|job| {
+                let t = engine::targets(job, &layout);
+                !pool
+                    .iter()
+                    .any(|it| engine::suits((it.width, it.height), &t))
+            });
+            if any_empty {
+                return Err(
+                    "None of the images in this folder are sharp on your connected screens. Add higher-resolution images or turn off \"Sharp images only\"."
+                        .into(),
+                );
+            }
+        }
+    }
+
+    update_settings(&app, |s| {
+        s.categories = cats;
+        s.daily_source = DailySource::Catalogue;
+        if let Some(f) = frequency {
+            s.frequency = f;
+        } else if s.frequency == Frequency::Off {
+            s.frequency = Frequency::Hourly;
+        }
+    });
+    let _ = state.tx.try_send(Cmd::RotateNow);
     view(&app)
 }
 
@@ -239,6 +346,7 @@ pub struct ImageInfo {
     credit: String,
     page: String,
     thumb: Option<String>,
+    folders: Vec<String>,
 }
 
 /// Address of a saved History thumbnail (served by the `thumb` scheme).
@@ -259,12 +367,19 @@ pub fn thumb_url(id: &str) -> String {
 
 fn image_info(store: &store::Store, id: &str) -> Option<ImageInfo> {
     let c = store.credit(id).ok().flatten()?;
+    let folders: Vec<String> = store
+        .folders()
+        .into_iter()
+        .filter(|f| f.items.iter().any(|it| it.nasa_id == id))
+        .map(|f| f.id)
+        .collect();
     Some(ImageInfo {
         id: id.to_owned(),
         title: c.title,
         credit: c.credit,
         page: c.source_url.to_string(),
         thumb: store.thumb_path(id).exists().then(|| thumb_url(id)),
+        folders,
     })
 }
 
@@ -323,16 +438,37 @@ pub fn random_image(app: AppHandle) {
     let _ = app.state::<AppState>().tx.try_send(Cmd::Random);
 }
 
-/// Look for an update now: the new version, if any.
+/// Look for an app update now: the new version, if any.
 #[tauri::command]
 pub async fn check_updates(app: AppHandle) -> Result<Option<String>, String> {
     crate::updater::check_now(&app).await
 }
 
-/// Download and install the found update, then restart.
+/// Download and install the found app update, then restart.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
     crate::updater::install_found(&app).await
+}
+
+/// Check GitHub for a newer signed catalogue and stage it for restart.
+#[tauri::command]
+pub async fn check_catalogue_update(
+    app: AppHandle,
+) -> Result<Option<engine::fetch::CatalogueUpdate>, String> {
+    crate::updater::check_catalogue_now(&app).await
+}
+
+/// Promote a staged over-the-air catalogue and restart Deep Field to activate it.
+#[tauri::command]
+pub fn restart_to_update_catalogue(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let has_staged = state.catalogue_update.lock().unwrap().is_some()
+        || engine::fetch::staged_catalogue_update(&state.store).is_some();
+    if !has_staged {
+        return Err("No collection update is ready to install.".into());
+    }
+    crate::updater::restart_for_catalogue(&app);
+    Ok(())
 }
 
 /// Show a section of the window (used by links inside it).

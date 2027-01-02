@@ -73,6 +73,25 @@ pub enum MonitorMode {
     Span,
 }
 
+/// Category id for the default / migrated "My picks" folder.
+pub const DEFAULT_PICKS_ID: &str = "mine";
+/// Prefix for user-created custom folder ids.
+pub const CUSTOM_FOLDER_PREFIX: &str = "custom:";
+
+/// Whether `id` identifies a user-managed custom folder rather than a built-in
+/// curated category.
+pub fn is_custom_folder_id(id: &str) -> bool {
+    id == DEFAULT_PICKS_ID || id.starts_with(CUSTOM_FOLDER_PREFIX)
+}
+
+/// A user-created wallpaper folder (custom selection of NASA images).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomFolder {
+    pub id: String,
+    pub name: String,
+    pub items: Vec<sources::catalogue::Item>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -82,6 +101,9 @@ pub struct Settings {
     pub daily_source: DailySource,
     /// Empty means all categories.
     pub categories: Vec<String>,
+    /// Only pick images that fill the connected screens sharply during
+    /// automatic rotation (never upscale soft images on single/per-monitor screens).
+    pub sharp_only: bool,
     pub fit: FitMode,
     /// Span only: 0.0 = top/left, 0.5 = centre, 1.0 = bottom/right.
     pub crop_position: f64,
@@ -100,6 +122,7 @@ impl Default for Settings {
             monitor_mode: MonitorMode::Same,
             daily_source: DailySource::ImageOfTheDay,
             categories: Vec::new(),
+            sharp_only: true,
             fit: FitMode::Auto,
             crop_position: 0.5,
             cache_limit_mb: 2000,
@@ -164,6 +187,14 @@ impl Store {
     }
     pub fn catalogue_path(&self) -> PathBuf {
         self.root.join("catalogue.json")
+    }
+    /// Over-the-air catalogue update staged for promotion on restart.
+    pub fn staged_catalogue_path(&self) -> PathBuf {
+        self.root.join("catalogue.staged.json")
+    }
+    /// Minisign signature accompanying `catalogue.staged.json`.
+    pub fn staged_catalogue_sig_path(&self) -> PathBuf {
+        self.root.join("catalogue.staged.json.sig")
     }
 
     // ---- settings ----
@@ -291,38 +322,188 @@ impl Store {
         write_atomic(&path, &json)
     }
 
-    /// Images the user added to "My picks", oldest first.
-    pub fn picks(&self) -> Vec<sources::catalogue::Item> {
-        fs::read(self.root.join("picks.json"))
+    fn folders_path(&self) -> PathBuf {
+        self.root.join("folders.json")
+    }
+
+    /// User-created custom folders, oldest first. Transparently migrates any
+    /// legacy `picks.json` into a `"My picks"` folder (`id = "mine"`).
+    pub fn folders(&self) -> Vec<CustomFolder> {
+        let path = self.folders_path();
+        if let Ok(bytes) = fs::read(&path)
+            && let Ok(folders) = serde_json::from_slice::<Vec<CustomFolder>>(&bytes)
+        {
+            return folders;
+        }
+        let legacy: Vec<sources::catalogue::Item> = fs::read(self.root.join("picks.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
-    }
-
-    /// Add an image to "My picks" (no-op if it's already there).
-    pub fn add_pick(&self, item: sources::catalogue::Item) -> Result<(), StoreError> {
-        let mut picks = self.picks();
-        if picks.iter().any(|p| p.nasa_id == item.nasa_id) {
-            return Ok(());
+            .unwrap_or_default();
+        if legacy.is_empty() {
+            Vec::new()
+        } else {
+            vec![CustomFolder {
+                id: DEFAULT_PICKS_ID.into(),
+                name: "My picks".into(),
+                items: legacy,
+            }]
         }
-        picks.push(item);
-        self.save_picks(&picks)
     }
 
-    /// Remove an image from "My picks".
-    pub fn remove_pick(&self, nasa_id: &str) -> Result<(), StoreError> {
-        let mut picks = self.picks();
-        picks.retain(|p| p.nasa_id != nasa_id);
-        self.save_picks(&picks)
-    }
-
-    fn save_picks(&self, picks: &[sources::catalogue::Item]) -> Result<(), StoreError> {
-        let path = self.root.join("picks.json");
-        let json = serde_json::to_vec_pretty(picks).map_err(|e| StoreError::Format {
+    fn save_folders(&self, folders: &[CustomFolder]) -> Result<(), StoreError> {
+        let path = self.folders_path();
+        let json = serde_json::to_vec_pretty(folders).map_err(|e| StoreError::Format {
             path: path.clone(),
             msg: e.to_string(),
         })?;
         write_atomic(&path, &json)
+    }
+
+    /// Create a new empty custom folder with a unique `custom:` id.
+    pub fn create_folder(&self, name: &str) -> Result<CustomFolder, StoreError> {
+        let name = clean_folder_name(name).ok_or_else(|| StoreError::Format {
+            path: self.folders_path(),
+            msg: "folder name cannot be empty".into(),
+        })?;
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let mut folders = self.folders();
+        let slug: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_lowercase()
+                } else {
+                    '-'
+                }
+            })
+            .collect::<String>()
+            .split('-')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let slug: String = slug.chars().take(24).collect();
+        let stem = if slug.is_empty() { "folder" } else { &slug };
+        let ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let id = loop {
+            let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+            let candidate = format!(
+                "{CUSTOM_FOLDER_PREFIX}{stem}-{:x}{:x}",
+                (ms & 0xffff_ffff) as u32,
+                seq
+            );
+            if !folders.iter().any(|f| f.id == candidate) {
+                break candidate;
+            }
+        };
+        let folder = CustomFolder {
+            id,
+            name,
+            items: Vec::new(),
+        };
+        folders.push(folder.clone());
+        self.save_folders(&folders)?;
+        Ok(folder)
+    }
+
+    /// Rename an existing custom folder.
+    pub fn rename_folder(&self, id: &str, name: &str) -> Result<CustomFolder, StoreError> {
+        let name = clean_folder_name(name).ok_or_else(|| StoreError::Format {
+            path: self.folders_path(),
+            msg: "folder name cannot be empty".into(),
+        })?;
+        let mut folders = self.folders();
+        let folder = folders
+            .iter_mut()
+            .find(|f| f.id == id)
+            .ok_or_else(|| StoreError::Format {
+                path: self.folders_path(),
+                msg: format!("folder not found: {id}"),
+            })?;
+        folder.name = name;
+        let updated = folder.clone();
+        self.save_folders(&folders)?;
+        Ok(updated)
+    }
+
+    /// Delete a custom folder and remove it from `settings.categories` if selected.
+    pub fn delete_folder(&self, id: &str) -> Result<(), StoreError> {
+        let mut folders = self.folders();
+        folders.retain(|f| f.id != id);
+        self.save_folders(&folders)?;
+        if let Ok(mut settings) = self.settings()
+            && settings.categories.iter().any(|c| c == id)
+        {
+            settings.categories.retain(|c| c != id);
+            let _ = self.save_settings(&settings);
+        }
+        Ok(())
+    }
+
+    /// Add an image to a custom folder (no-op if already present).
+    /// Auto-creates the default `"My picks"` folder if `folder_id == "mine"`.
+    pub fn add_to_folder(
+        &self,
+        folder_id: &str,
+        item: sources::catalogue::Item,
+    ) -> Result<(), StoreError> {
+        let mut folders = self.folders();
+        let folder = match folders.iter_mut().find(|f| f.id == folder_id) {
+            Some(f) => f,
+            None if folder_id == DEFAULT_PICKS_ID => {
+                folders.insert(
+                    0,
+                    CustomFolder {
+                        id: DEFAULT_PICKS_ID.into(),
+                        name: "My picks".into(),
+                        items: Vec::new(),
+                    },
+                );
+                &mut folders[0]
+            }
+            None => {
+                return Err(StoreError::Format {
+                    path: self.folders_path(),
+                    msg: format!("folder not found: {folder_id}"),
+                });
+            }
+        };
+        if folder.items.iter().any(|p| p.nasa_id == item.nasa_id) {
+            return Ok(());
+        }
+        folder.items.push(item);
+        self.save_folders(&folders)
+    }
+
+    /// Remove an image from a custom folder.
+    pub fn remove_from_folder(&self, folder_id: &str, nasa_id: &str) -> Result<(), StoreError> {
+        let mut folders = self.folders();
+        if let Some(folder) = folders.iter_mut().find(|f| f.id == folder_id) {
+            folder.items.retain(|p| p.nasa_id != nasa_id);
+            self.save_folders(&folders)?;
+        }
+        Ok(())
+    }
+
+    /// Images the user added to the default `"My picks"` folder, oldest first.
+    pub fn picks(&self) -> Vec<sources::catalogue::Item> {
+        self.folders()
+            .into_iter()
+            .find(|f| f.id == DEFAULT_PICKS_ID)
+            .map(|f| f.items)
+            .unwrap_or_default()
+    }
+
+    /// Add an image to `"My picks"` (no-op if it's already there).
+    pub fn add_pick(&self, item: sources::catalogue::Item) -> Result<(), StoreError> {
+        self.add_to_folder(DEFAULT_PICKS_ID, item)
+    }
+
+    /// Remove an image from `"My picks"`.
+    pub fn remove_pick(&self, nasa_id: &str) -> Result<(), StoreError> {
+        self.remove_from_folder(DEFAULT_PICKS_ID, nasa_id)
     }
 
     pub fn credit(&self, image_id: &str) -> Result<Option<Credit>, StoreError> {
@@ -575,6 +756,22 @@ pub fn safe_name(id: &str) -> String {
     format!("{base}-{tag}")
 }
 
+/// Normalise a user-entered custom folder name (trim, collapse whitespace,
+/// strip control characters, cap at 60 characters).
+fn clean_folder_name(name: &str) -> Option<String> {
+    let cleaned: String = name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(60)
+        .collect();
+    (!cleaned.is_empty()).then_some(cleaned)
+}
+
 /// Write via a temp file in the same directory, then rename.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     let tmp = path.with_extension(format!(
@@ -612,9 +809,11 @@ mod tests {
     fn settings_default_and_round_trip() {
         let (_d, s) = store();
         assert_eq!(s.settings().unwrap(), Settings::default());
+        assert!(s.settings().unwrap().sharp_only);
         let set = Settings {
             frequency: Frequency::Hourly,
             categories: vec!["webb".into()],
+            sharp_only: false,
             ..Default::default()
         };
         s.save_settings(&set).unwrap();
@@ -716,6 +915,57 @@ mod tests {
         assert_eq!(ids, ["A", "B"]);
         store.remove_pick("A").unwrap();
         assert_eq!(store.picks().len(), 1);
+    }
+
+    #[test]
+    fn custom_folders_crud_and_legacy_picks_migration() {
+        let (_d, s) = store();
+        let item = |id: &str| sources::catalogue::Item {
+            nasa_id: id.into(),
+            title: format!("Title {id}"),
+            credit: "NASA".into(),
+            width: 6000,
+            height: 4000,
+            rights: sources::Rights::NasaPublicDomain,
+        };
+        // Legacy picks.json migrates seamlessly into "mine".
+        write_atomic(
+            &s.root().join("picks.json"),
+            &serde_json::to_vec(&vec![item("LEGACY1")]).unwrap(),
+        )
+        .unwrap();
+        let migrated = s.folders();
+        assert_eq!(migrated.len(), 1);
+        assert_eq!(migrated[0].id, DEFAULT_PICKS_ID);
+        assert_eq!(migrated[0].items[0].nasa_id, "LEGACY1");
+
+        // Create, populate, rename, and delete a custom folder.
+        assert!(s.create_folder("   \n\t ").is_err());
+        let f = s.create_folder("  Apollo   Favorites ").unwrap();
+        assert!(f.id.starts_with(CUSTOM_FOLDER_PREFIX));
+        assert_eq!(f.name, "Apollo Favorites");
+        assert!(is_custom_folder_id(&f.id));
+        assert!(!is_custom_folder_id("spacecraft"));
+
+        s.add_to_folder(&f.id, item("AS11")).unwrap();
+        s.add_to_folder(&f.id, item("AS11")).unwrap();
+        s.add_to_folder(&f.id, item("AS17")).unwrap();
+        let renamed = s.rename_folder(&f.id, "Lunar Classics").unwrap();
+        assert_eq!(renamed.name, "Lunar Classics");
+        assert_eq!(renamed.items.len(), 2);
+
+        s.remove_from_folder(&f.id, "AS11").unwrap();
+        let after = s.folders();
+        assert_eq!(after.len(), 2);
+        assert_eq!(after[1].items.len(), 1);
+
+        // Deleting a folder also cleans it from settings.categories.
+        let mut settings = s.settings().unwrap();
+        settings.categories = vec![f.id.clone(), "spacecraft".into()];
+        s.save_settings(&settings).unwrap();
+        s.delete_folder(&f.id).unwrap();
+        assert_eq!(s.settings().unwrap().categories, vec!["spacecraft"]);
+        assert_eq!(s.folders().len(), 1);
     }
 
     #[test]

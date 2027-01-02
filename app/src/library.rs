@@ -68,8 +68,10 @@ pub struct Card {
     wide: bool,
     thumb: Option<String>,
     page: String,
-    /// In "My picks".
+    /// In at least one custom folder.
     picked: bool,
+    /// Custom folder ids this image belongs to.
+    folders: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -122,15 +124,24 @@ fn card(
         dims,
         thumb,
         picked: false,
+        folders: Vec::new(),
     }
 }
 
-/// Mark the cards that are in "My picks".
-fn mark_picked(cards: &mut [Card], store: &store::Store) {
-    let picks: std::collections::HashSet<String> =
-        store.picks().into_iter().map(|p| p.nasa_id).collect();
+/// Annotate cards with the custom folders they belong to.
+fn mark_folders(cards: &mut [Card], store: &store::Store) {
+    let mut membership: HashMap<String, Vec<String>> = HashMap::new();
+    for folder in store.folders() {
+        for item in folder.items {
+            membership
+                .entry(item.nasa_id)
+                .or_default()
+                .push(folder.id.clone());
+        }
+    }
     for c in cards {
-        c.picked = picks.contains(&c.id);
+        c.folders = membership.get(&c.id).cloned().unwrap_or_default();
+        c.picked = !c.folders.is_empty();
     }
 }
 
@@ -180,23 +191,53 @@ pub struct CategoryInfo {
     id: String,
     name: String,
     count: usize,
+    sharp_count: usize,
+    custom: bool,
+}
+
+fn sharp_count(items: &[sources::catalogue::Item], screens: &[(u32, u32)]) -> usize {
+    if screens.is_empty() {
+        return items.len();
+    }
+    items
+        .iter()
+        .filter(|i| {
+            screens
+                .iter()
+                .all(|s| imaging::fills_sharply((i.width, i.height), *s))
+        })
+        .count()
 }
 
 #[tauri::command]
-pub fn library_categories(app: AppHandle) -> Vec<CategoryInfo> {
+pub fn library_categories(app: AppHandle, screens: Option<Vec<(u32, u32)>>) -> Vec<CategoryInfo> {
     let state = app.state::<AppState>();
-    engine::fetch::cached_catalogue(&state.store)
+    let sc = screens.unwrap_or_default();
+    let base = engine::fetch::base_catalogue(&state.store);
+    let mut out: Vec<CategoryInfo> = base
         .categories
         .iter()
         .map(|c| CategoryInfo {
             id: c.id.clone(),
             name: c.name.clone(),
             count: c.items.len(),
+            sharp_count: sharp_count(&c.items, &sc),
+            custom: false,
         })
-        .collect()
+        .collect();
+    for f in state.store.folders() {
+        out.push(CategoryInfo {
+            id: f.id,
+            name: f.name,
+            count: f.items.len(),
+            sharp_count: sharp_count(&f.items, &sc),
+            custom: true,
+        });
+    }
+    out
 }
 
-/// The hand-picked collection: one category, or all of it.
+/// The hand-picked collection: one category/custom folder, or all curated images.
 #[tauri::command]
 pub fn library_collection(
     app: AppHandle,
@@ -205,19 +246,34 @@ pub fn library_collection(
 ) -> Results {
     tracing::debug!("library: collection {category:?} for {screens:?}");
     let state = app.state::<AppState>();
-    let catalogue = engine::fetch::cached_catalogue(&state.store);
     let mut seen = std::collections::HashSet::new();
-    let mut cards: Vec<Card> = catalogue
-        .categories
-        .iter()
-        .filter(|c| category.as_ref().is_none_or(|id| &c.id == id))
-        .flat_map(|c| &c.items)
+    let items: Vec<sources::catalogue::Item> = if let Some(ref id) = category
+        && store::is_custom_folder_id(id)
+    {
+        state
+            .store
+            .folders()
+            .into_iter()
+            .find(|f| &f.id == id)
+            .map(|f| f.items)
+            .unwrap_or_default()
+    } else {
+        let catalogue = engine::fetch::cached_catalogue(&state.store);
+        catalogue
+            .categories
+            .into_iter()
+            .filter(|c| category.as_ref().is_none_or(|id| &c.id == id))
+            .flat_map(|c| c.items)
+            .collect()
+    };
+    let mut cards: Vec<Card> = items
+        .into_iter()
         .filter(|i| seen.insert(i.nasa_id.clone()))
         .map(|i| {
             card(
                 i.nasa_id.clone(),
-                i.title.clone(),
-                i.credit.clone(),
+                i.title,
+                i.credit,
                 None,
                 Some((i.width, i.height)),
                 thumb_url(&i.nasa_id),
@@ -225,7 +281,7 @@ pub fn library_collection(
             )
         })
         .collect();
-    mark_picked(&mut cards, &state.store);
+    mark_folders(&mut cards, &state.store);
     Results {
         total: cards.len() as u64,
         cards,
@@ -318,21 +374,74 @@ pub async fn library_search(
     sharp_only: bool,
 ) -> Result<SearchResults, String> {
     let mut r = search(&lib, &query, mission.as_deref(), page, &screens, sharp_only).await?;
-    mark_picked(&mut r.cards, &app.state::<AppState>().store);
+    mark_folders(&mut r.cards, &app.state::<AppState>().store);
     Ok(r)
 }
 
-/// Add a search result to "My picks" (its size is looked up if not known).
-/// The first pick also turns "My picks" on for automatic changes.
+/// Create a new user-managed custom folder.
 #[tauri::command]
-pub async fn library_add_pick(
+pub fn library_create_folder(app: AppHandle, name: String) -> Result<CategoryInfo, String> {
+    let store = &app.state::<AppState>().store;
+    let f = store.create_folder(&name).map_err(|e| e.to_string())?;
+    crate::window::changed(&app);
+    Ok(CategoryInfo {
+        id: f.id,
+        name: f.name,
+        count: 0,
+        sharp_count: 0,
+        custom: true,
+    })
+}
+
+/// Rename a custom folder.
+#[tauri::command]
+pub fn library_rename_folder(
+    app: AppHandle,
+    id: String,
+    name: String,
+) -> Result<CategoryInfo, String> {
+    if !store::is_custom_folder_id(&id) {
+        return Err("Built-in folders cannot be renamed.".into());
+    }
+    let store = &app.state::<AppState>().store;
+    let f = store.rename_folder(&id, &name).map_err(|e| e.to_string())?;
+    crate::window::changed(&app);
+    Ok(CategoryInfo {
+        id: f.id,
+        name: f.name,
+        count: f.items.len(),
+        sharp_count: f.items.len(),
+        custom: true,
+    })
+}
+
+/// Delete a custom folder.
+#[tauri::command]
+pub fn library_delete_folder(app: AppHandle, id: String) -> Result<(), String> {
+    if !store::is_custom_folder_id(&id) {
+        return Err("Built-in folders cannot be deleted.".into());
+    }
+    let state = app.state::<AppState>();
+    state.store.delete_folder(&id).map_err(|e| e.to_string())?;
+    crate::window::changed(&app);
+    let _ = state.tx.try_send(Cmd::Tick);
+    Ok(())
+}
+
+/// Add any NASA image (curated or searched) to a custom folder.
+#[tauri::command]
+pub async fn library_folder_add(
     app: AppHandle,
     lib: State<'_, LibraryState>,
+    folder_id: String,
     id: String,
     title: String,
     credit: String,
     dims: Option<(u32, u32)>,
 ) -> Result<(), String> {
+    if !store::is_custom_folder_id(&folder_id) {
+        return Err("Choose one of your custom folders.".into());
+    }
     let id = id.trim().to_owned();
     if !sources::validate::valid_nasa_id(&id) {
         return Err("That image can't be added.".into());
@@ -347,18 +456,21 @@ pub async fn library_add_pick(
     let title: String = title.chars().take(300).collect();
     let credit: String = credit.chars().take(300).collect();
     let store = &app.state::<AppState>().store;
-    let first = store.picks().is_empty();
+    let first_pick = folder_id == store::DEFAULT_PICKS_ID && store.picks().is_empty();
     store
-        .add_pick(sources::catalogue::Item {
-            rights: sources::model::Rights::from_credit(&credit),
-            nasa_id: id,
-            title,
-            credit,
-            width,
-            height,
-        })
+        .add_to_folder(
+            &folder_id,
+            sources::catalogue::Item {
+                rights: sources::model::Rights::from_credit(&credit),
+                nasa_id: id,
+                title,
+                credit,
+                width,
+                height,
+            },
+        )
         .map_err(|e| e.to_string())?;
-    if first {
+    if first_pick {
         let mut settings = store.settings().map_err(|e| e.to_string())?;
         let pick = engine::fetch::PICKS.to_owned();
         if !settings.categories.is_empty() && !settings.categories.contains(&pick) {
@@ -366,16 +478,52 @@ pub async fn library_add_pick(
             store.save_settings(&settings).map_err(|e| e.to_string())?;
         }
     }
+    crate::window::changed(&app);
     Ok(())
+}
+
+/// Remove an image from a custom folder.
+#[tauri::command]
+pub fn library_folder_remove(app: AppHandle, folder_id: String, id: String) -> Result<(), String> {
+    if !store::is_custom_folder_id(&folder_id) {
+        return Err("Built-in folders cannot be modified.".into());
+    }
+    let state = app.state::<AppState>();
+    state
+        .store
+        .remove_from_folder(&folder_id, &id)
+        .map_err(|e| e.to_string())?;
+    crate::window::changed(&app);
+    Ok(())
+}
+
+/// Add a search result to "My picks" (its size is looked up if not known).
+/// The first pick also turns "My picks" on for automatic changes.
+#[tauri::command]
+pub async fn library_add_pick(
+    app: AppHandle,
+    lib: State<'_, LibraryState>,
+    id: String,
+    title: String,
+    credit: String,
+    dims: Option<(u32, u32)>,
+) -> Result<(), String> {
+    library_folder_add(
+        app,
+        lib,
+        store::DEFAULT_PICKS_ID.to_owned(),
+        id,
+        title,
+        credit,
+        dims,
+    )
+    .await
 }
 
 /// Remove an image from "My picks".
 #[tauri::command]
 pub fn library_remove_pick(app: AppHandle, id: String) -> Result<(), String> {
-    app.state::<AppState>()
-        .store
-        .remove_pick(&id)
-        .map_err(|e| e.to_string())
+    library_folder_remove(app, store::DEFAULT_PICKS_ID.to_owned(), id)
 }
 
 async fn search(
